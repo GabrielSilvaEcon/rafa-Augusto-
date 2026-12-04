@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF9F5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Rafa Nail Designer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    colors: {
+      cream: 'rgb(var(--cream) / <alpha-value>)',
+      butter: 'rgb(var(--butter) / <alpha-value>)',
+      lime: 'rgb(var(--lime) / <alpha-value>)',
+      forest: 'rgb(var(--forest) / <alpha-value>)',
+      soft: 'rgb(var(--soft) / <alpha-value>)',
+      line: 'rgb(var(--line) / <alpha-value>)',
+      sand: 'rgb(var(--sand) / <alpha-value>)'
+    },
+    fontFamily: {
+      display: ['"Bricolage Grotesque"', 'Figtree', 'system-ui', 'sans-serif'],
+      sans: ['Figtree', 'system-ui', 'sans-serif']
+    }
+  } }
+};
+</script>
+<style>
+/* Layout: tela cheia em qualquer aparelho; em telas largas o conteúdo fica centralizado (.page) e o menu vai para o topo.
+   Cream canvas, butter promo cards, lime for anything "available" or selected, forest for text and actions. */
+:root {
+  --cream: 250 249 245;   /* #FAF9F5 fundo */
+  --butter: 244 219 138;  /* #F4DB8A destaques e promo */
+  --lime: 216 244 138;    /* #D8F48A disponível e ativo */
+  --forest: 31 46 34;     /* #1F2E22 texto e botões */
+  --soft: 94 107 96;      /* texto secundário, mesmo matiz do verde */
+  --line: 233 230 217;    /* bordas */
+  --sand: 236 233 220;    /* fundo fora do app no desktop */
+  color-scheme: light;
+}
+html, body, #root { height: 100%; }
+body { margin: 0; background: rgb(var(--sand)); color: rgb(var(--forest)); font-family: Figtree, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button { font-family: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid rgb(var(--forest)); outline-offset: 2px; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.sheet-up { animation: sheetUp .28s cubic-bezier(.2,.8,.2,1) both; }
+.fade-in { animation: fadeIn .2s ease both; }
+.slide-in { animation: slideIn .26s cubic-bezier(.2,.8,.2,1) both; }
+.pop { animation: pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes sheetUp { from { transform: translateY(28px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes slideIn { from { transform: translateX(22px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes pop { from { transform: scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
+/* Responsivo: celular = tela cheia; tablet, notebook e PC = conteúdo centralizado, sem moldura de celular */
+.page { padding-inline: max(0px, calc((100% - 1120px) / 2)); }
+.page-narrow { padding-inline: max(20px, calc((100% - 720px) / 2)); }
+.busy-slot { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(var(--forest) / .05) 6px 8px); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useEffect } = React;
+
+/* ---------- Dados fictícios ---------- */
+const CFG = window.RAFA_CONFIG || {};
+const DEMO = !(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
+const STUDIO = {
+  name: 'Studio Rafa Augusto',
+  address: CFG.ADDRESS || 'Rua Augusta, 1250, sala 32 · Consolação, São Paulo - SP',
+  whatsapp: CFG.WHATSAPP || '5511988880000'
+};
+const CATS = ['Todos', 'Alongamento', 'Banho em Gel', 'Manutenção', 'Esmaltação'];
+
+const SERVICES = [
+  { id: 'fibra', cat: 'Alongamento', name: 'Alongamento em Fibra de Vidro', desc: 'Fibra aplicada com cuidado para unhas longas, leves e com curvatura natural.', min: 150, price: 240, art: { bg: '#F6E4DA', shape: 'almond', color: '#F0C4C0', deco: 'gloss', seed: 1 } },
+  { id: 'f1', cat: 'Alongamento', name: 'Alongamento Molde F1', desc: 'Molde F1 para unhas alinhadas e simétricas, no formato que você escolher.', min: 120, price: 200, art: { bg: '#E8EFD9', shape: 'coffin', color: '#F3E3D6', accent: '#FFFFFF', deco: 'french', seed: 2 } },
+  { id: 'gel', cat: 'Banho em Gel', name: 'Banho em Gel', desc: 'Camada de gel sobre a unha natural. Reforça, protege e dura até 3 semanas.', min: 90, price: 140, art: { bg: '#F2E6D2', shape: 'round', color: '#E8CFC0', deco: 'gloss', seed: 3 } },
+  { id: 'gelcut', cat: 'Banho em Gel', name: 'Banho em Gel com Cuticulagem', desc: 'Cuticulagem russa e banho em gel, com acabamento limpo e duradouro.', min: 110, price: 165, art: { bg: '#E2EBD8', shape: 'round', color: '#A8BE9B', deco: 'gloss', seed: 4 } },
+  { id: 'manut', cat: 'Manutenção', name: 'Manutenção de Alongamento', desc: 'Reposição na raiz, ajuste do formato e nova esmaltação. Ideal a cada 15 a 20 dias.', min: 90, price: 150, art: { bg: '#E9E1F3', shape: 'coffin', color: '#C9B3E6', accent: '#F3EAFB', deco: 'ombre', seed: 5 } },
+  { id: 'remocao', cat: 'Manutenção', name: 'Remoção de Alongamento', desc: 'Remoção segura, sem agredir a unha natural, com hidratação das cutículas.', min: 45, price: 60, art: { bg: '#F8E3DD', shape: 'square', color: '#EBCDB9', deco: 'gloss', seed: 6 } },
+  { id: 'esmgel', cat: 'Esmaltação', name: 'Esmaltação em Gel', desc: 'Cor lisa ou francesinha, secagem em cabine UV e brilho que dura semanas.', min: 60, price: 90, art: { bg: '#F9DFD5', shape: 'square', color: '#B3202F', deco: 'gloss', seed: 7 } },
+  { id: 'blind', cat: 'Esmaltação', name: 'Blindagem / Esmaltação Tradicional', desc: 'Blindagem com base fortalecedora e esmalte tradicional, sem cabine UV.', min: 50, price: 70, art: { bg: '#FBE3E7', shape: 'round', color: '#F4B6C4', deco: 'gloss', seed: 8 } }
+];
+
+const PORT = [
+  { id: 1, svc: 'fibra', t: 'Almond rosé', likes: 214, a: { bg: '#F6E4DA', shape: 'almond', color: '#F0C4C0', deco: 'gloss', seed: 11 } },
+  { id: 2, svc: 'f1', t: 'Coffin francesinha', likes: 187, a: { bg: '#E8EFD9', shape: 'coffin', color: '#F3E3D6', accent: '#FFFFFF', deco: 'french', seed: 12 } },
+  { id: 3, svc: 'gel', t: 'Gel nude natural', likes: 152, a: { bg: '#F2E6D2', shape: 'round', color: '#E8CFC0', deco: 'gloss', seed: 13 } },
+  { id: 4, svc: 'esmgel', t: 'Vermelho cereja', likes: 240, a: { bg: '#F9DFD5', shape: 'square', color: '#B3202F', deco: 'gloss', seed: 14 } },
+  { id: 5, svc: 'fibra', t: 'Glitter dourado', likes: 301, a: { bg: '#F3EAC6', shape: 'almond', color: '#F1DFA6', accent: '#C99A2E', deco: 'glitter', seed: 15 } },
+  { id: 6, svc: 'manut', t: 'Lilás degradê', likes: 98, a: { bg: '#E9E1F3', shape: 'coffin', color: '#C9B3E6', accent: '#F3EAFB', deco: 'ombre', seed: 16 } },
+  { id: 7, svc: 'gelcut', t: 'Verde sálvia', likes: 121, a: { bg: '#E2EBD8', shape: 'round', color: '#A8BE9B', deco: 'gloss', seed: 17 } },
+  { id: 8, svc: 'esmgel', t: 'Chrome perolado', likes: 276, a: { bg: '#E6EAF0', shape: 'almond', color: '#D9DEE8', accent: '#F7F3FF', deco: 'chrome', seed: 18 } },
+  { id: 9, svc: 'blind', t: 'Blindagem rosa', likes: 77, a: { bg: '#FBE3E7', shape: 'round', color: '#F4B6C4', deco: 'gloss', seed: 19 } },
+  { id: 10, svc: 'f1', t: 'Florzinhas delicadas', likes: 233, a: { bg: '#FAEFD0', shape: 'coffin', color: '#FBF4E8', accent: '#F4B63A', deco: 'flowers', seed: 20 } },
+  { id: 11, svc: 'manut', t: 'Ombré rosé e branco', likes: 165, a: { bg: '#F8E3DD', shape: 'almond', color: '#F8C9C2', accent: '#FFFFFF', deco: 'ombre', seed: 21 } },
+  { id: 12, svc: 'gel', t: 'Azul bebê', likes: 109, a: { bg: '#DDEBF3', shape: 'round', color: '#B7D5EA', deco: 'gloss', seed: 22 } }
+];
+
+/* ---------- Datas e horários ---------- */
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const WDL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const MO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MOL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const SLOTS = ['08:00', '09:30', '11:00', '13:00', '14:30', '16:00', '17:30', '19:00'];
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = k => new Date(k + 'T00:00:00');
+const DAYS = (() => {
+  const out = []; const base = new Date(); base.setHours(0, 0, 0, 0);
+  for (let i = 0; i < 30 && out.length < 14; i++) {
+    const d = new Date(base); d.setDate(base.getDate() + i);
+    if (d.getDay() !== 0) out.push({ d, key: keyOf(d), i: out.length });
+  }
+  return out;
+})();
+const shortLabel = k => { const d = fromKey(k); return `${WD[d.getDay()]}, ${d.getDate()} ${MO[d.getMonth()]}`; };
+const longLabel = k => { const d = fromKey(k); return `${WDL[d.getDay()]}, ${d.getDate()} de ${MOL[d.getMonth()]}`; };
+
+function isBusy(k, slot, busy) {
+  const day = DAYS.find(x => x.key === k);
+  if (!day) return true;
+  if (busy.some(b => b.date === k && (b.time === slot || !b.time))) return true;
+  if (DEMO) {
+    if (day.i === 3 || day.i === 8) return true; // dias lotados de exemplo
+    const si = SLOTS.indexOf(slot);
+    if ((parseInt(k.replace(/-/g, ''), 10) + si * 7 + day.i * 3) % 10 < 3) return true;
+  }
+  if (k === keyOf(new Date())) {
+    const [hh, mm] = slot.split(':').map(Number); const n = new Date();
+    if (hh * 60 + mm <= n.getHours() * 60 + n.getMinutes() + 60) return true;
+  }
+  return false;
+}
+const dayFree = (k, busy) => SLOTS.filter(sl => !isBusy(k, sl, busy));
+
+/* ---------- Utilitários ---------- */
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}min` : `${h}h`) : `${r} min`; };
+const maskPhone = v => {
+  const d = v.replace(/\D/g, '').slice(0, 11);
+  if (!d) return '';
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+};
+const maskCard = v => v.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+const maskExp = v => { const d = v.replace(/\D/g, '').slice(0, 4); return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; };
+function totals(ids) {
+  const items = SERVICES.filter(s => ids.includes(s.id));
+  const sub = items.reduce((a, s) => a + s.price, 0);
+  const min = items.reduce((a, s) => a + s.min, 0);
+  const combo = ids.includes('manut') && ids.includes('esmgel') ? 20 : 0;
+  const total = sub - combo;
+  return { items, sub, min, combo, total, sinal: Math.round(total * 30) / 100 };
+}
+const svcName = id => SERVICES.find(s => s.id === id)?.name || id;
+
+const STAMP_GOAL = 8;
+
+/* ---------- Pix (BR Code) ---------- */
+const noAccent = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase();
+function crc16(s) { let c = 0xFFFF; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) : (c << 1); c &= 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+function pixPayload(key, name, city, amount) {
+  const mai = tlv('00', 'br.gov.bcb.pix') + tlv('01', key);
+  let p = tlv('00', '01') + tlv('26', mai) + tlv('52', '0000') + tlv('53', '986') + tlv('54', amount.toFixed(2)) + tlv('58', 'BR') + tlv('59', noAccent(name).slice(0, 25)) + tlv('60', noAccent(city).slice(0, 15)) + tlv('62', tlv('05', '***'));
+  p += '6304';
+  return p + crc16(p);
+}
+
+/* ---------- Camada de dados: Supabase (real) e demonstração (memória) ---------- */
+const fromRow = r => ({ id: r.id, code: r.code, userId: r.user_id, name: r.client_name, phone: r.client_phone, date: r.date, time: r.time, services: r.services, total: Number(r.total), sinal: Number(r.sinal), pay: r.pay, status: r.status, paid: r.paid });
+const sb = DEMO ? null : window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+
+const realApi = {
+  async profile(u) { const { data } = await sb.from('profiles').select('*').eq('id', u.id).single(); return { id: u.id, email: u.email, name: '', phone: '', role: 'client', stamps: 0, ...(data || {}) }; },
+  async session() { const { data } = await sb.auth.getSession(); return data.session ? realApi.profile(data.session.user) : null; },
+  onAuth(cb) { const { data } = sb.auth.onAuthStateChange((ev, s) => { setTimeout(async () => cb(s ? await realApi.profile(s.user) : null), 0); }); return () => data.subscription.unsubscribe(); },
+  async signUp({ name, phone, email, pass }) { const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { name, phone: phone.replace(/\D/g, '') } } }); if (error) throw error; return { needsConfirm: !data.session }; },
+  async signIn(email, pass) { const { error } = await sb.auth.signInWithPassword({ email, password: pass }); if (error) throw error; },
+  async google() { const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (error) throw error; },
+  async out() { await sb.auth.signOut(); },
+  async services() {
+    const { data, error } = await sb.from('services').select('*').order('sort'); if (error) throw error;
+    return data.map(r => { const base = SERVICES.find(s => s.id === r.id) || SERVICES[0]; return { id: r.id, cat: r.cat, name: r.name, desc: r.descr, min: r.minutes, price: Number(r.price), active: r.active, art: base.art }; });
+  },
+  async busy() { const { data, error } = await sb.rpc('busy_slots'); if (error) throw error; return data.map(r => ({ date: r.date, time: r.time })); },
+  async myBookings(u) { const { data, error } = await sb.from('bookings').select('*').eq('user_id', u.id).order('date').order('time'); if (error) throw error; return data.map(fromRow); },
+  async createBooking({ user, name, phone, date, time, services, total, sinal, pay }) {
+    const code = 'RN-' + Math.floor(1000 + Math.random() * 9000);
+    const { data, error } = await sb.from('bookings').insert({ code, user_id: user.id, client_name: name, client_phone: phone, date, time, services, total, sinal, pay }).select().single();
+    if (error) throw error; return fromRow(data);
+  },
+  async updateBooking(id, patch) { const { error } = await sb.from('bookings').update(patch).eq('id', id); if (error) throw error; },
+  async updateProfile(u, patch) { await sb.from('profiles').update(patch).eq('id', u.id); },
+  async joinWaitlist({ user, date, name, phone }) { const { error } = await sb.from('waitlist').insert({ user_id: user.id, date, name, phone: phone.replace(/\D/g, '') }); if (error) throw error; },
+  async adminBookings() { const { data, error } = await sb.from('bookings').select('*').order('date').order('time'); if (error) throw error; return data.map(fromRow); },
+  async adminClients() { const { data, error } = await sb.from('profiles').select('*').eq('role', 'client').order('name'); if (error) throw error; return data; },
+  async adminBlocks() { const { data, error } = await sb.from('blocks').select('*').gte('date', keyOf(new Date())); if (error) throw error; return data; },
+  async adminWaitlist() { const { data, error } = await sb.from('waitlist').select('*').gte('date', keyOf(new Date())).order('date'); if (error) throw error; return data; },
+  async setPaid(id, v) { const { error } = await sb.from('bookings').update({ paid: v }).eq('id', id); if (error) throw error; },
+  async complete(id) { const { error } = await sb.rpc('complete_booking', { b: id }); if (error) throw error; },
+  async setStamps(id, n) { const { error } = await sb.from('profiles').update({ stamps: n }).eq('id', id); if (error) throw error; },
+  async saveService(s) { const { error } = await sb.from('services').update({ price: s.price, minutes: s.min, active: s.active }).eq('id', s.id); if (error) throw error; },
+  async addBlock(date, time) { const { error } = await sb.from('blocks').insert({ date, time }); if (error) throw error; },
+  async removeBlock(id) { const { error } = await sb.from('blocks').delete().eq('id', id); if (error) throw error; }
+};
+
+const demoApi = (() => {
+  let listeners = []; let sess = null; let seq = 100;
+  const users = [
+    { id: 'u1', email: 'camila@exemplo.com', name: 'Camila Duarte', phone: '11999991234', role: 'client', stamps: 5 },
+    { id: 'u2', email: 'bianca@exemplo.com', name: 'Bianca Martins', phone: '11988776655', role: 'client', stamps: 2 },
+    { id: 'u3', email: 'larissa@exemplo.com', name: 'Larissa Prado', phone: '11977665544', role: 'client', stamps: 7 }
+  ];
+  const mk = (code, uid, di, time, services, pay, paid) => { const u = users.find(x => x.id === uid); const tt = totals(services); return { id: 'b' + code, code, userId: uid, name: u.name, phone: u.phone, date: DAYS[di].key, time, services, total: tt.total, sinal: tt.sinal, pay, paid, status: 'Confirmado' }; };
+  const bookings = [
+    mk('RN-4821', 'u1', 5, '14:30', ['manut', 'esmgel'], 'Sinal via Pix (a conferir)', true),
+    mk('RN-3310', 'u2', 1, '09:30', ['fibra'], 'Pagar no atendimento', false),
+    mk('RN-5527', 'u3', 1, '16:00', ['gel'], 'Sinal via Pix (a conferir)', false),
+    mk('RN-6102', 'u2', 0, '19:00', ['esmgel'], 'Cartão de crédito (pago)', true)
+  ];
+  const blocks = [{ id: 'k1', date: DAYS[2].key, time: '08:00' }];
+  const waitlist = [{ id: 'w1', date: DAYS[3].key, name: 'Fernanda Lima', phone: '11966554433' }];
+  let svcs = null;
+  const emit = () => listeners.forEach(cb => cb(me()));
+  const me = () => sess ? { ...users.find(u => u.id === sess) } : null;
+  const login = u => { sess = u.id; emit(); };
+  const delay = v => new Promise(r => setTimeout(() => r(v), 120));
+  return {
+    session: () => delay(me()),
+    onAuth(cb) { listeners.push(cb); return () => { listeners = listeners.filter(x => x !== cb); }; },
+    async signUp({ name, phone, email }) { const u = { id: 'u' + (++seq), email, name, phone: phone.replace(/\D/g, ''), role: 'client', stamps: 0 }; users.push(u); login(u); return {}; },
+    async signIn(email) {
+      let u = users.find(x => x.email === email);
+      if (!u) { const admin = email.startsWith('admin'); u = { id: 'u' + (++seq), email, name: admin ? 'Rafa Augusto' : email.split('@')[0], phone: '', role: admin ? 'admin' : 'client', stamps: 0 }; users.push(u); }
+      login(u);
+    },
+    async google() { const u = { id: 'u' + (++seq), email: 'marina@gmail.com', name: 'Marina Souza', phone: '', role: 'client', stamps: 0 }; users.push(u); login(u); },
+    async out() { sess = null; emit(); },
+    async services() { if (!svcs) svcs = SERVICES.map(s => ({ ...s, active: true })); return delay(svcs.map(s => ({ ...s }))); },
+    busy: () => delay([...bookings.filter(b => b.status === 'Confirmado').map(b => ({ date: b.date, time: b.time })), ...blocks.map(b => ({ date: b.date, time: b.time }))]),
+    myBookings: u => delay(bookings.filter(b => b.userId === u.id).map(b => ({ ...b }))),
+    async createBooking({ user, name, phone, date, time, services, total, sinal, pay }) {
+      if (bookings.some(b => b.status === 'Confirmado' && b.date === date && b.time === time)) throw new Error('slot');
+      const b = { id: 'b' + (++seq), code: 'RN-' + Math.floor(1000 + Math.random() * 9000), userId: user.id, name, phone, date, time, services, total, sinal, pay, paid: false, status: 'Confirmado' };
+      bookings.push(b); return { ...b };
+    },
+    async updateBooking(id, patch) { Object.assign(bookings.find(b => b.id === id), patch); },
+    async updateProfile(u, patch) { Object.assign(users.find(x => x.id === u.id), patch); },
+    async joinWaitlist({ date, name, phone }) { waitlist.push({ id: 'w' + (++seq), date, name, phone: phone.replace(/\D/g, '') }); },
+    adminBookings: () => delay(bookings.map(b => ({ ...b }))),
+    adminClients: () => delay(users.filter(u => u.role === 'client').map(u => ({ ...u }))),
+    adminBlocks: () => delay(blocks.map(b => ({ ...b }))),
+    adminWaitlist: () => delay(waitlist.map(w => ({ ...w }))),
+    async setPaid(id, v) { bookings.find(b => b.id === id).paid = v; },
+    async complete(id) { const b = bookings.find(x => x.id === id); if (b.status === 'Confirmado') { b.status = 'Concluído'; const u = users.find(x => x.id === b.userId); if (u) u.stamps++; } },
+    async setStamps(id, n) { users.find(u => u.id === id).stamps = n; },
+    async saveService(s) { Object.assign(svcs.find(x => x.id === s.id), { price: s.price, min: s.min, active: s.active }); },
+    async addBlock(date, time) { blocks.push({ id: 'k' + (++seq), date, time }); },
+    async removeBlock(id) { const i = blocks.findIndex(b => b.id === id); if (i >= 0) blocks.splice(i, 1); }
+  };
+})();
+const api = DEMO ? demoApi : realApi;
+
+/* ---------- Ícones (Lucide) ---------- */
+function Icon({ name, size = 20, className = '', sw = 2, fill = 'none' }) {
+  const n = window.lucide && window.lucide.icons[name];
+  if (!n) return <span style={{ width: size, height: size, display: 'inline-block' }} />;
+  const nodes = (Array.isArray(n) && typeof n[0] === 'string') ? (n[2] || []) : n;
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      {nodes.map(([t, a], i) => React.createElement(t, { ...a, key: i }))}
+    </svg>
+  );
+}
+
+/* ---------- Ilustração de unhas (substitui fotos até você enviar as reais) ---------- */
+let artUid = 0;
+function NailArt({ bg = '#F6E4DA', shape = 'almond', color = '#F0C4C0', accent = '#FFFFFF', deco = 'gloss', seed = 1, skin = '#EDC3A5', className = '' }) {
+  const uid = useMemo(() => ++artUid, []);
+  const hs = shape === 'round' ? [24, 31, 35, 31, 25] : [34, 44, 50, 45, 36];
+  const angles = [-7, -3.5, 0, 3.5, 7];
+  const w = 15, gap = 3.4, x0 = (100 - (5 * w + 4 * gap)) / 2, base = 80;
+  const rnd = i => { const s = Math.sin((seed + 1) * 97.13 + i * 13.7) * 10000; return s - Math.floor(s); };
+  const pathFor = (x, y, h) => {
+    if (shape === 'almond') return `M${x} ${y + h}L${x} ${y + h * .45}Q${x} ${y + h * .08} ${x + w / 2} ${y}Q${x + w} ${y + h * .08} ${x + w} ${y + h * .45}L${x + w} ${y + h}Z`;
+    if (shape === 'coffin') return `M${x + 1.6} ${y}L${x + w - 1.6} ${y}L${x + w} ${y + h}L${x} ${y + h}Z`;
+    if (shape === 'round') return `M${x} ${y + h}L${x} ${y + w / 2}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2}L${x + w} ${y + h}Z`;
+    return `M${x} ${y + 2}Q${x} ${y} ${x + 2} ${y}L${x + w - 2} ${y}Q${x + w} ${y} ${x + w} ${y + 2}L${x + w} ${y + h}L${x} ${y + h}Z`;
+  };
+  const fillFor = deco === 'chrome' ? `url(#cg${uid})` : deco === 'ombre' ? `url(#og${uid})` : color;
+  return (
+    <svg viewBox="0 0 100 100" className={className} role="img" aria-label="Ilustração de unhas" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id={`cg${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={color} /><stop offset=".45" stopColor={accent} /><stop offset=".7" stopColor={color} /><stop offset="1" stopColor={accent} />
+        </linearGradient>
+        <linearGradient id={`og${uid}`} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor={color} /><stop offset="1" stopColor={accent} />
+        </linearGradient>
+      </defs>
+      <rect width="100" height="100" fill={bg} />
+      <circle cx={18 + rnd(1) * 10} cy="16" r="14" fill="#fff" opacity=".35" />
+      <circle cx={84 - rnd(2) * 8} cy="30" r="9" fill="#fff" opacity=".28" />
+      {hs.map((h, i) => {
+        const x = x0 + i * (w + gap), y = base - h;
+        return (
+          <g key={i} transform={`rotate(${angles[i]} ${x + w / 2} ${base + 10})`}>
+            <rect x={x - .6} y={base - 6} width={w + 1.2} height={50} rx={7} fill={skin} />
+            <clipPath id={`n${uid}-${i}`}><path d={pathFor(x, y, h)} /></clipPath>
+            <path d={pathFor(x, y, h)} fill={fillFor} stroke="rgba(31,46,34,.14)" strokeWidth=".4" strokeLinejoin="round" />
+            <g clipPath={`url(#n${uid}-${i})`}>
+              {deco === 'french' && <rect x={x} y={y} width={w} height={h * .3} fill={accent} />}
+              {deco === 'glitter' && Array.from({ length: 9 }).map((_, k) => <circle key={k} cx={x + 2 + rnd(i * 9 + k) * (w - 4)} cy={y + 3 + rnd(i * 9 + k + 50) * (h - 6)} r={.7 + rnd(k + i) * .9} fill={accent} opacity=".9" />)}
+              {deco === 'flowers' && (<g><circle cx={x + w / 2} cy={y + h * .55} r="2.4" fill={accent} /><circle cx={x + w / 2 - 2.6} cy={y + h * .55 - 1.6} r="1.7" fill={accent} opacity=".8" /><circle cx={x + w / 2 + 2.6} cy={y + h * .55 - 1.6} r="1.7" fill={accent} opacity=".8" /><circle cx={x + w / 2} cy={y + h * .55} r=".9" fill="#fff" /></g>)}
+              <rect x={x + 2.4} y={y + h * .22} width="2" height={h * .55} rx="1" fill="#fff" opacity=".42" />
+              <rect x={x} y={y + h - 3.4} width={w} height="3.4" fill="#fff" opacity=".22" />
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Avatar() {
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full" role="img" aria-label="Foto de Rafa Augusto">
+      <rect width="100" height="100" fill="#F4DB8A" />
+      <circle cx="78" cy="22" r="16" fill="#D8F48A" opacity=".8" />
+      <path d="M10 100Q12 72 50 70Q88 72 90 100Z" fill="#1F2E22" />
+      <rect x="43" y="55" width="14" height="18" rx="6" fill="#B87A57" />
+      <circle cx="50" cy="16" r="9" fill="#2A1B14" />
+      <circle cx="50" cy="44" r="20" fill="#C98F6B" />
+      <path d="M29 44Q26 22 50 22Q74 22 71 44Q66 31 50 31Q34 31 29 44Z" fill="#2A1B14" />
+      <path d="M41 46q2.5 -2.2 5 0M54 46q2.5 -2.2 5 0" stroke="#2A1B14" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      <path d="M43 55Q50 61 57 55" stroke="#7A3F2A" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="31" cy="50" r="2.2" fill="#D8F48A" />
+    </svg>
+  );
+}
+
+function FakeQR({ size }) {
+  const N = 29;
+  const d = useMemo(() => {
+    let sd = 20260; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const finder = (x, y, ox, oy) => { const dx = x - ox, dy = y - oy; if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return null; return dx === 0 || dx === 6 || dy === 0 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4); };
+    let p = '';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let v = finder(x, y, 0, 0); if (v === null) v = finder(x, y, N - 7, 0); if (v === null) v = finder(x, y, 0, N - 7);
+      if (v === null) { const nearF = (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9); v = nearF ? false : r() > .52; }
+      if (v) p += `M${x} ${y}h1v1h-1z`;
+    }
+    return p;
+  }, []);
+  return <svg width={size} height={size} viewBox={`-1 -1 ${N + 2} ${N + 2}`} role="img" aria-label="QR Code Pix ilustrativo" shapeRendering="crispEdges"><rect x="-1" y="-1" width={N + 2} height={N + 2} fill="#fff" /><path d={d} fill="#1F2E22" /></svg>;
+}
+function RealQR({ text, size }) {
+  const { d, n } = useMemo(() => {
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(); let p = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c} ${r}h1v1h-1z`;
+    return { d: p, n };
+  }, [text]);
+  return <svg width={size} height={size} viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label="QR Code Pix" shapeRendering="crispEdges"><rect x="-2" y="-2" width={n + 4} height={n + 4} fill="#fff" /><path d={d} fill="#1F2E22" /></svg>;
+}
+const QR = ({ size = 200, text }) => (text && window.qrcode) ? <RealQR text={text} size={size} /> : <FakeQR size={size} />;
+
+/* ---------- Componentes base ---------- */
+function Sheet({ title, onClose, children }) {
+  return (
+    <div className="absolute inset-0 z-50 flex items-end md:items-center md:justify-center" role="dialog" aria-modal="true" aria-label={title}>
+      <button aria-label="Fechar" onClick={onClose} className="absolute inset-0 bg-forest/45 fade-in" />
+      <div className="relative w-full max-h-[90%] md:max-w-[520px] md:max-h-[85%] overflow-y-auto no-scrollbar bg-cream rounded-t-[28px] md:rounded-[28px] px-5 pt-3 md:pt-6 pb-7 sheet-up">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-forest/15 md:hidden" />
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <h2 className="font-display text-[23px] leading-[1.1] font-bold text-balance">{title}</h2>
+          <button onClick={onClose} aria-label="Fechar" className="shrink-0 w-9 h-9 rounded-full bg-forest/[.07] flex items-center justify-center"><Icon name="X" size={18} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Field({ id, label, error, ...p }) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-[13px] font-semibold mb-1.5">{label}</label>
+      <input id={id} {...p} className={`w-full h-12 rounded-xl bg-white border px-4 text-[16px] outline-none focus:border-forest focus:ring-2 focus:ring-lime ${error ? 'border-red-600' : 'border-line'}`} />
+      {error && <p className="text-[12.5px] text-red-700 mt-1">{error}</p>}
+    </div>
+  );
+}
+
+function Screen({ title, onBack, step, children, footer }) {
+  return (
+    <div className="absolute inset-0 z-40 bg-cream md:bg-sand flex justify-center slide-in">
+     <div className="w-full min-h-0 bg-cream flex flex-col md:max-w-[640px] md:my-6 md:rounded-[28px] md:border md:border-line md:overflow-hidden md:shadow-[0_24px_60px_-24px_rgba(31,46,34,.35)]">
+      <div className="px-4 pb-3 border-b border-line" style={{ paddingTop: 'max(14px, env(safe-area-inset-top))' }}>
+        <div className="flex items-center gap-2">
+          <button onClick={onBack} aria-label="Voltar" className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center bg-forest/[.07]"><Icon name="ChevronLeft" size={22} /></button>
+          <h2 className="font-display text-[20px] font-bold flex-1">{title}</h2>
+        </div>
+        {step && (
+          <div className="mt-3 flex gap-2" aria-label={`Passo ${step} de 2`}>
+            {[1, 2].map(n => (
+              <div key={n} className="flex-1">
+                <div className={`h-1.5 rounded-full ${n <= step ? 'bg-forest' : 'bg-forest/12'}`} />
+                <p className={`text-[12px] mt-1.5 ${n === step ? 'font-bold' : 'text-soft'}`}>{n === 1 ? '1. Data e horário' : '2. Seus dados'}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex-1 overflow-y-auto no-scrollbar px-5 py-5">{children}</div>
+      {footer && <div className="px-5 pt-3 border-t border-line bg-cream" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>{footer}</div>}
+     </div>
+    </div>
+  );
+}
+
+const BtnMain = 'w-full h-[52px] rounded-full bg-forest text-cream font-bold text-[16px] flex items-center justify-center gap-2 disabled:opacity-35 active:scale-[.98] transition-transform';
+
+function ServiceCard({ s, on, onToggle }) {
+  return (
+    <article className="bg-white border border-line rounded-[22px] p-3 flex gap-3">
+      <div className="w-[96px] h-[96px] shrink-0 rounded-2xl overflow-hidden"><NailArt {...s.art} className="w-full h-full" /></div>
+      <div className="min-w-0 flex-1 flex flex-col">
+        <h3 className="font-bold text-[15px] leading-tight">{s.name}</h3>
+        <p className="text-[12.5px] text-soft leading-snug mt-1 line-clamp-2">{s.desc}</p>
+        <div className="mt-auto pt-2 flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[12px] text-soft flex items-center gap-1"><Icon name="Clock" size={12} />{s.min} min</p>
+            <p className="font-bold text-[16px] leading-tight">{brl(s.price)}</p>
+          </div>
+          <button onClick={onToggle} aria-pressed={on} className={`h-9 px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1 transition-colors ${on ? 'bg-lime text-forest border border-forest' : 'bg-forest text-cream border border-forest'}`}>
+            <Icon name={on ? 'Check' : 'Plus'} size={15} sw={2.6} />{on ? 'Adicionado' : 'Adicionar'}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function PixScreen({ t, onBack, onPaid, name }) {
+  const [sec, setSec] = useState(15 * 60);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { const i = setInterval(() => setSec(s => Math.max(0, s - 1)), 1000); return () => clearInterval(i); }, []);
+  const live = !!CFG.PIX_KEY;
+  const code = live ? pixPayload(CFG.PIX_KEY, CFG.PIX_NAME || 'RAFA AUGUSTO', CFG.PIX_CITY || 'SAO PAULO', t.sinal) : '00020126580014br.gov.bcb.pix0136rafa-augusto@exemplo.pix5204000053039865802BR5913RAFA AUGUSTO6009SAO PAULO62070503***6304EXEMPLO';
+  const copy = async () => { try { await navigator.clipboard.writeText(code); } catch (e) {} setCopied(true); setTimeout(() => setCopied(false), 2200); };
+  return (
+    <Screen title="Pagar sinal via Pix" onBack={onBack} footer={<button onClick={onPaid} className={BtnMain}><Icon name="CheckCheck" size={20} />Já paguei o sinal</button>}>
+      <div className="text-center">
+        <p className="text-[14px] text-soft">Sinal de 30% para reservar</p>
+        <p className="font-display text-[40px] font-bold leading-none mt-1">{brl(t.sinal)}</p>
+        <p className="text-[12.5px] mt-2 inline-flex items-center gap-1.5 bg-butter rounded-full px-3 py-1 font-semibold"><Icon name="Timer" size={13} />Expira em {pad(Math.floor(sec / 60))}:{pad(sec % 60)}</p>
+      </div>
+      <div className="mt-5 mx-auto w-fit p-3 bg-white border border-line rounded-3xl"><QR size={200} text={live ? code : null} /></div>
+      <p className="text-center text-[12px] text-soft mt-2">{live ? 'Depois de pagar, toque em Já paguei. A Rafa confere o sinal e confirma com você.' : 'QR Code ilustrativo. Nenhum pagamento real é feito na demonstração.'}</p>
+      <div className="mt-5 bg-white border border-line rounded-2xl p-3">
+        <p className="text-[12.5px] font-semibold mb-1.5">Pix Copia e Cola</p>
+        <p className="text-[12px] text-soft break-all line-clamp-2 font-mono">{code}</p>
+        <button onClick={copy} className="mt-3 w-full h-11 rounded-full border border-forest font-bold text-[14px] flex items-center justify-center gap-2 bg-lime/0 active:bg-lime">
+          <Icon name={copied ? 'Check' : 'Copy'} size={17} />{copied ? 'Código copiado' : 'Copiar código'}
+        </button>
+      </div>
+      <ol className="mt-5 space-y-2 text-[14px]">
+        {['Abra o app do seu banco e escolha Pix.', 'Escaneie o QR Code ou cole o código.', `Confirme o valor e volte aqui${name ? `, ${name.split(' ')[0]}` : ''}.`].map((x, i) => (
+          <li key={i} className="flex gap-3 items-start"><span className="w-6 h-6 rounded-full bg-lime text-[12px] font-bold flex items-center justify-center shrink-0">{i + 1}</span><span className="pt-0.5">{x}</span></li>
+        ))}
+      </ol>
+    </Screen>
+  );
+}
+
+function StampCard({ n, compact }) {
+  const left = Math.max(0, STAMP_GOAL - n);
+  return (
+    <section className="bg-butter rounded-[24px] p-4 relative overflow-hidden">
+      <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/30" />
+      <div className="relative flex items-center justify-between">
+        <h3 className="font-display text-[19px] font-bold flex items-center gap-2"><Icon name="Gift" size={20} />Cartão Fidelidade</h3>
+        <span className="text-[13px] font-bold bg-forest text-cream rounded-full px-2.5 py-0.5">{Math.min(n, STAMP_GOAL)} de {STAMP_GOAL}</span>
+      </div>
+      <div className="relative grid grid-cols-4 gap-2.5 mt-4">
+        {Array.from({ length: STAMP_GOAL }).map((_, i) => (
+          <div key={i} className={`aspect-square rounded-full flex items-center justify-center ${i < n ? 'bg-forest text-lime' : 'border-2 border-dashed border-forest/35 text-forest/35'}`}>
+            {i < n ? <Icon name="Sparkles" size={20} /> : i === STAMP_GOAL - 1 ? <Icon name="Gift" size={20} /> : <span className="text-[13px] font-bold">{i + 1}</span>}
+          </div>
+        ))}
+      </div>
+      <p className="relative text-[13.5px] mt-3 font-medium">{left > 0 ? `Faltam ${left} atendimentos para ganhar 50% de desconto na Esmaltação em Gel.` : 'Cartão completo! Use seu desconto de 50% na Esmaltação em Gel.'}</p>
+      {!compact && <p className="relative text-[12px] mt-1 text-forest/70">Cada atendimento concluído vale 1 selo.</p>}
+    </section>
+  );
+}
+
+/* ---------- Login ---------- */
+const friendly = e => {
+  const m = (e && e.message) || '';
+  if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
+  if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Toque em Entrar.';
+  if (/email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos e tente de novo.';
+  if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde um minuto.';
+  return 'Não foi possível continuar. Confira os dados e tente de novo.';
+};
+
+function AuthScreen({ onBack, forBooking }) {
+  const [mode, setMode] = useState('in');
+  const [f, setF] = useState({ name: '', phone: '', email: '', pass: '' });
+  const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
+  const [wait, setWait] = useState(false);
+  const set = k => e => setF({ ...f, [k]: k === 'phone' ? maskPhone(e.target.value) : e.target.value });
+  const submit = async () => {
+    setErr(''); setInfo('');
+    if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr('Digite um e-mail válido.');
+    if (f.pass.length < 6) return setErr('A senha precisa ter pelo menos 6 caracteres.');
+    if (mode === 'up') {
+      if (f.name.trim().split(/\s+/).length < 2) return setErr('Digite nome e sobrenome.');
+      if (f.phone.replace(/\D/g, '').length < 10) return setErr('Digite o WhatsApp com DDD.');
+    }
+    setWait(true);
+    try {
+      const clean = { ...f, email: f.email.trim() };
+      if (mode === 'up') { const r = await api.signUp(clean); if (r && r.needsConfirm) setInfo('Enviamos um link de confirmação para o seu e-mail. Confirme e depois toque em Entrar.'); }
+      else await api.signIn(clean.email, clean.pass);
+    } catch (e) { setErr(friendly(e)); } finally { setWait(false); }
+  };
+  const google = async () => { setErr(''); try { await api.google(); } catch (e) { setErr('Não foi possível entrar com o Google agora.'); } };
+  return (
+    <Screen title={forBooking ? 'Entre para agendar' : 'Minha conta'} onBack={onBack}>
+      <p className="text-[14px] text-soft -mt-1">Com a conta você reserva horários, remarca sozinha e junta selos no Cartão Fidelidade.</p>
+      <button onClick={google} className="mt-5 w-full h-[52px] rounded-full bg-white border border-line font-bold text-[15px] flex items-center justify-center gap-3">
+        <span className="w-6 h-6 rounded-full border border-line flex items-center justify-center text-[14px] font-bold" style={{ color: '#4285F4' }}>G</span>Continuar com Google
+      </button>
+      <div className="flex items-center gap-3 my-5 text-[12.5px] text-soft"><span className="h-px flex-1 bg-line" />ou use seu e-mail<span className="h-px flex-1 bg-line" /></div>
+      <div className="grid grid-cols-2 p-1 rounded-full bg-forest/[.07] mb-5" role="tablist">
+        {[['in', 'Entrar'], ['up', 'Criar conta']].map(([id, lb]) => (
+          <button key={id} role="tab" aria-selected={mode === id} onClick={() => { setMode(id); setErr(''); setInfo(''); }} className={`h-10 rounded-full text-[14px] font-bold transition-colors ${mode === id ? 'bg-lime border border-forest' : 'text-soft'}`}>{lb}</button>
+        ))}
+      </div>
+      <div className="space-y-4">
+        {mode === 'up' && <>
+          <Field id="an" label="Nome completo" placeholder="Maria da Silva" autoComplete="name" value={f.name} onChange={set('name')} />
+          <Field id="ap" label="WhatsApp" placeholder="(11) 99999-0000" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} />
+        </>}
+        <Field id="ae" label="E-mail" type="email" placeholder="voce@email.com" autoComplete="email" value={f.email} onChange={set('email')} />
+        <Field id="as" label="Senha" type="password" placeholder="Mínimo 6 caracteres" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={f.pass} onChange={set('pass')} onKeyDown={e => e.key === 'Enter' && submit()} />
+      </div>
+      {err && <p role="alert" className="mt-4 text-[13.5px] text-red-700 font-semibold">{err}</p>}
+      {info && <p role="status" className="mt-4 text-[13.5px] font-semibold bg-lime rounded-xl px-3 py-2">{info}</p>}
+      <button onClick={submit} disabled={wait} className={`${BtnMain} mt-5`}>{wait ? 'Aguarde...' : mode === 'up' ? 'Criar conta e continuar' : 'Entrar'}</button>
+      {DEMO && (
+        <div className="mt-6 rounded-2xl border border-butter bg-butter/30 p-4 text-[13px] leading-snug">
+          <p className="font-bold flex items-center gap-2"><Icon name="FlaskConical" size={16} />Modo demonstração</p>
+          <p className="mt-1">Nada é salvo de verdade. Use qualquer e-mail e senha. Para ver o painel da Rafa, entre com um e-mail que comece com <b>admin</b>.</p>
+          <button onClick={async () => { await api.signIn('admin@rafa.com', '123456'); }} className="mt-3 h-10 px-4 rounded-full bg-forest text-cream font-bold text-[13px]">Entrar como Rafa (painel)</button>
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+/* ---------- Painel da Rafa ---------- */
+const inputCls = 'h-11 rounded-xl bg-white border border-line px-3 text-[15px] outline-none focus:border-forest focus:ring-2 focus:ring-lime w-full';
+const STATUS_STYLE = { 'Confirmado': 'bg-lime', 'Concluído': 'bg-forest text-cream', 'Cancelado': 'bg-forest/10 text-soft' };
+
+/* ---------- Relatório financeiro ---------- */
+const FIN_PERIODS = [['mes', 'Este mês'], ['mesant', 'Mês passado'], ['30d', '30 dias'], ['tudo', 'Tudo']];
+function finRange(per, now) {
+  const y = now.getFullYear(), m = now.getMonth();
+  if (per === 'mes') return [keyOf(new Date(y, m, 1)), keyOf(new Date(y, m + 1, 0))];
+  if (per === 'mesant') return [keyOf(new Date(y, m - 1, 1)), keyOf(new Date(y, m, 0))];
+  if (per === '30d') { const s = new Date(now); s.setDate(s.getDate() - 29); return [keyOf(s), keyOf(now)]; }
+  return ['0000-01-01', '9999-12-31'];
+}
+const sinalPago = b => (b.paid && b.pay.startsWith('Sinal via Pix') ? b.sinal : 0);
+const sumBy = (l, f) => l.reduce((s, x) => s + f(x), 0);
+function finStats(all, per, now) {
+  const [a, z] = finRange(per, now);
+  const inP = all.filter(b => b.date >= a && b.date <= z);
+  const done = inP.filter(b => b.status === 'Concluído');
+  const conf = inP.filter(b => b.status === 'Confirmado');
+  const canc = inP.filter(b => b.status === 'Cancelado');
+  const live = done.concat(conf);
+  const recDone = sumBy(done, b => b.total);
+  const received = recDone + sumBy(conf, sinalPago);
+  const pending = sumBy(conf, b => b.total - sinalPago(b));
+  const ticket = done.length ? recDone / done.length : 0;
+  const groups = {};
+  live.forEach(b => {
+    const k = per === 'tudo' ? b.date.slice(0, 7) : b.date;
+    const g = groups[k] || (groups[k] = { k, rec: 0, pen: 0 });
+    if (b.status === 'Concluído') g.rec += b.total; else { g.rec += sinalPago(b); g.pen += b.total - sinalPago(b); }
+  });
+  const series = Object.values(groups).sort((x, y) => x.k.localeCompare(y.k));
+  const sv = {};
+  live.forEach(b => b.services.forEach(id => { sv[id] = (sv[id] || 0) + 1; }));
+  const services = Object.entries(sv).map(([id, n]) => ({ id, n })).sort((x, y) => y.n - x.n).slice(0, 5);
+  const pm = {};
+  live.forEach(b => { const k = b.pay.startsWith('Sinal via Pix') ? 'Pix (sinal)' : b.pay; const g = pm[k] || (pm[k] = { k, n: 0, v: 0 }); g.n++; g.v += b.total; });
+  const methods = Object.values(pm).sort((x, y) => y.v - x.v);
+  return { received, pending, ticket, doneN: done.length, confN: conf.length, cancN: canc.length, cancSinal: sumBy(canc, sinalPago), series, services, methods, empty: live.length === 0 };
+}
+
+function FinanceReport({ all, showToast }) {
+  const [per, setPer] = useState('mes');
+  const [sel, setSel] = useState(null);
+  const st = finStats(all, per, new Date());
+  const max = Math.max(1, ...st.series.map(g => g.rec + g.pen));
+  const maxSv = Math.max(1, ...st.services.map(s => s.n));
+  const perLabel = FIN_PERIODS.find(p => p[0] === per)[1];
+  const gLabel = k => (per === 'tudo' ? `${MO[parseInt(k.slice(5, 7), 10) - 1]}/${k.slice(2, 4)}` : String(parseInt(k.slice(8, 10), 10)));
+  const gTitle = k => (per === 'tudo' ? `${MOL[parseInt(k.slice(5, 7), 10) - 1]} de ${k.slice(0, 4)}` : longLabel(k));
+  const selG = st.series.find(g => g.k === sel);
+  const copy = async () => {
+    const txt = [`Rafa Nail · ${perLabel}`, `Recebido: ${brl(st.received)}`, `A receber: ${brl(st.pending)}`, `Atendimentos concluídos: ${st.doneN}`, `Ticket médio: ${brl(st.ticket)}`].join('\n');
+    try { await navigator.clipboard.writeText(txt); showToast('Resumo copiado'); } catch (e) { showToast('Não foi possível copiar.'); }
+  };
+  return (
+    <div>
+      <div className="flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5 -mx-5 px-5">
+        {FIN_PERIODS.map(([id, lb]) => <button key={id} onClick={() => { setPer(id); setSel(null); }} aria-pressed={per === id} className={`snap-start shrink-0 h-10 px-4 rounded-full text-[14px] font-semibold border transition-colors ${per === id ? 'bg-lime border-forest' : 'bg-white border-line text-soft'}`}>{lb}</button>)}
+      </div>
+
+      <div className="md:grid md:grid-cols-[3fr_2fr] md:gap-3 md:items-stretch">
+      <section className="mt-4 rounded-[24px] bg-forest text-cream p-5" aria-label="Resumo do período">
+        <div className="flex items-center gap-2 text-[13px] font-semibold text-cream/80"><Icon name="Wallet" size={16} />Recebido</div>
+        <p className="font-display text-[38px] font-bold leading-none mt-2 text-lime">{brl(st.received)}</p>
+        <p className="text-[12.5px] text-cream/70 mt-1.5 leading-snug">Atendimentos concluídos mais os sinais Pix já marcados como recebidos.</p>
+        <div className="mt-4 pt-3.5 border-t border-cream/15 flex items-center justify-between">
+          <span className="text-[13px] font-semibold flex items-center gap-1.5 text-cream/80"><Icon name="Clock" size={15} />A receber</span>
+          <span className="font-display text-[22px] font-bold text-butter">{brl(st.pending)}</span>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 md:grid-cols-1 gap-2.5 mt-3 md:mt-4">
+        <div className="rounded-[20px] p-4 bg-lime">
+          <Icon name="CheckCheck" size={18} />
+          <p className="font-display text-[28px] font-bold leading-none mt-2">{st.doneN}</p>
+          <p className="text-[12px] font-semibold mt-1">Atendimentos concluídos</p>
+        </div>
+        <div className="rounded-[20px] p-4 bg-butter">
+          <Icon name="Sparkles" size={18} />
+          <p className="font-display text-[24px] font-bold leading-none mt-2.5">{brl(st.ticket)}</p>
+          <p className="text-[12px] font-semibold mt-1.5">Ticket médio</p>
+        </div>
+      </div>
+      </div>
+
+      {st.empty
+        ? <div className="mt-5 rounded-[22px] border border-dashed border-forest/30 p-6 text-center"><Icon name="Wallet" size={26} className="mx-auto" /><p className="font-bold mt-2">Nenhum valor neste período</p><p className="text-[13px] text-soft mt-1">Escolha outro período ou conclua atendimentos na Agenda.</p></div>
+        : <>
+          <section className="mt-5 bg-white border border-line rounded-[22px] p-4">
+            <h3 className="font-bold text-[15px]">{per === 'tudo' ? 'Mês a mês' : 'Dia a dia'}</h3>
+            <div className="flex gap-3 mt-1 text-[11.5px] text-soft"><span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm bg-forest inline-block" />Recebido</span><span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm bg-butter inline-block" />A receber</span></div>
+            <div className="-mx-1 px-1 mt-3 overflow-x-auto no-scrollbar">
+              <div className="flex items-end gap-1.5 h-[130px]" style={{ minWidth: 'max-content' }}>
+                {st.series.map(g => (
+                  <button key={g.k} onClick={() => setSel(sel === g.k ? null : g.k)} aria-pressed={sel === g.k} aria-label={`${gTitle(g.k)}: recebido ${brl(g.rec)}, a receber ${brl(g.pen)}`} className={`w-7 h-full flex flex-col justify-end rounded-md ${sel === g.k ? 'bg-lime/60' : ''}`}>
+                    <span className="block w-full bg-butter rounded-t-md" style={{ height: `${(g.pen / max) * 100}%` }} />
+                    <span className={`block w-full bg-forest ${g.pen ? '' : 'rounded-t-md'}`} style={{ height: `${(g.rec / max) * 100}%` }} />
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1.5 mt-1.5" style={{ minWidth: 'max-content' }}>
+                {st.series.map(g => <span key={g.k} className="w-7 text-center text-[10.5px] text-soft">{gLabel(g.k)}</span>)}
+              </div>
+            </div>
+            <p className="text-[12.5px] mt-3 min-h-[34px] leading-snug">{selG ? <><b>{gTitle(selG.k)}</b><br />Recebido {brl(selG.rec)} · A receber {brl(selG.pen)}</> : <span className="text-soft">Toque numa barra para ver os valores.</span>}</p>
+          </section>
+
+          <div className="md:grid md:grid-cols-2 md:gap-3 md:items-start">
+          <section className="mt-3 bg-white border border-line rounded-[22px] p-4">
+            <h3 className="font-bold text-[15px]">Serviços mais pedidos</h3>
+            <div className="mt-3 space-y-3">
+              {st.services.map(s => (
+                <div key={s.id}>
+                  <div className="flex items-baseline justify-between gap-3 text-[13.5px]"><span className="font-semibold leading-snug">{svcName(s.id)}</span><span className="text-soft shrink-0">{s.n}x</span></div>
+                  <div className="h-2 rounded-full bg-forest/[.07] mt-1.5 overflow-hidden"><div className="h-full rounded-full bg-lime border-r border-forest/30" style={{ width: `${(s.n / maxSv) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-3 bg-white border border-line rounded-[22px] p-4">
+            <h3 className="font-bold text-[15px] flex items-center gap-2"><Icon name="CreditCard" size={17} />Como pagaram</h3>
+            <div className="mt-3 grid grid-cols-1 gap-2">
+              {st.methods.map(m => (
+                <div key={m.k} className="rounded-2xl bg-cream/70 border border-line px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[13.5px] font-semibold">{m.k}<span className="block text-[12px] font-normal text-soft">{m.n} {m.n === 1 ? 'agendamento' : 'agendamentos'}</span></span>
+                  <span className="font-bold text-[14.5px]">{brl(m.v)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+          </div>
+        </>}
+
+      {st.cancN > 0 && (
+        <section className="mt-3 rounded-[22px] bg-butter/45 border border-butter p-4 text-[13.5px] leading-snug">
+          <p className="font-bold">{st.cancN} {st.cancN === 1 ? 'cancelamento' : 'cancelamentos'} no período</p>
+          {st.cancSinal > 0 && <p className="mt-1">{brl(st.cancSinal)} em sinais estavam marcados como recebidos. Confira se foram devolvidos ou mantidos pela política de cancelamento. Esse valor não entra no Recebido.</p>}
+        </section>
+      )}
+
+      <button onClick={copy} className="mt-4 w-full h-12 rounded-full border-2 border-forest font-bold text-[14.5px] flex items-center justify-center gap-2"><Icon name="Copy" size={17} />Copiar resumo</button>
+      <p className="text-[12px] text-soft mt-3 leading-snug">Atendimento concluído conta pelo valor total. Agendamento confirmado conta só o sinal Pix marcado como recebido, e o resto fica em A receber. Cancelados ficam de fora.</p>
+    </div>
+  );
+}
+
+function AdminPanel({ user, onSignOut, showToast }) {
+  const [sec, setSec] = useState('agenda');
+  const [all, setAll] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [blocks, setBlocks] = useState([]);
+  const [wait, setWait] = useState([]);
+  const [svcs, setSvcs] = useState([]);
+  const [flt, setFlt] = useState('proximos');
+  const [bDay, setBDay] = useState(DAYS[0].key);
+  const [q, setQ] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    try {
+      const [a, c, b, w, s] = await Promise.all([api.adminBookings(), api.adminClients(), api.adminBlocks(), api.adminWaitlist(), api.services()]);
+      setAll(a); setClients(c); setBlocks(b); setWait(w); setSvcs(s);
+    } catch (e) { showToast('Não foi possível carregar o painel.'); }
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+  const act = async (fn, msg) => { try { await fn(); showToast(msg); await load(); } catch (e) { showToast('Não foi possível concluir. Tente de novo.'); } };
+
+  const today = keyOf(new Date());
+  const in7 = keyOf(new Date(Date.now() + 7 * 864e5));
+  const conf = all.filter(b => b.status === 'Confirmado');
+  const tiles = [
+    ['Hoje', conf.filter(b => b.date === today).length, 'CalendarCheck'],
+    ['Próximos 7 dias', conf.filter(b => b.date >= today && b.date <= in7).length, 'CalendarDays'],
+    ['Sinais a conferir', conf.filter(b => b.pay.startsWith('Sinal via Pix') && !b.paid).length, 'QrCode']
+  ];
+  const byTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
+  const list = all.filter(b => flt === 'hoje' ? (b.date === today && b.status === 'Confirmado') : flt === 'proximos' ? (b.date >= today && b.status === 'Confirmado') : (b.status !== 'Confirmado' || b.date < today)).sort((a, b) => flt === 'historico' ? byTime(b, a) : byTime(a, b));
+
+  const dayBlocks = blocks.filter(x => x.date === bDay);
+  const wholeDay = dayBlocks.find(x => !x.time);
+  const slotState = s => conf.some(b => b.date === bDay && b.time === s) ? 'booked' : dayBlocks.some(x => x.time === s) ? 'blocked' : 'free';
+  const toggleSlot = s => {
+    const st = slotState(s);
+    if (st === 'booked') return;
+    if (st === 'blocked') return act(() => api.removeBlock(dayBlocks.find(x => x.time === s).id), 'Horário liberado');
+    act(() => api.addBlock(bDay, s), 'Horário bloqueado');
+  };
+
+  const ql = q.trim().toLowerCase();
+  const shownClients = clients.filter(c => !ql || (c.name || '').toLowerCase().includes(ql) || (c.phone || '').includes(ql.replace(/\D/g, '') || '§'));
+
+  const chip = (id, label, cur, set) => <button key={id} onClick={() => set(id)} aria-pressed={cur === id} className={`snap-start shrink-0 h-10 px-4 rounded-full text-[14px] font-semibold border transition-colors ${cur === id ? 'bg-lime border-forest' : 'bg-white border-line text-soft'}`}>{label}</button>;
+
+  return (
+    <div className="flex-1 overflow-y-auto no-scrollbar page">
+      <div className="px-5 pb-3 flex items-start justify-between gap-3" style={{ paddingTop: 'max(20px, env(safe-area-inset-top))' }}>
+        <div>
+          <h1 className="font-display text-[28px] font-bold leading-tight">Painel da Rafa</h1>
+          <p className="text-[13.5px] text-soft mt-0.5">Agenda, finanças, bloqueios, clientes e preços.</p>
+        </div>
+        <button onClick={onSignOut} className="h-10 px-3.5 rounded-full bg-forest/[.07] text-[13px] font-bold flex items-center gap-1.5 shrink-0"><Icon name="LogOut" size={15} />Sair</button>
+      </div>
+      <div className="sticky top-0 z-10 bg-cream/95 backdrop-blur py-2">
+        <div className="px-5 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5">
+          {[['agenda', 'Agenda'], ['financeiro', 'Financeiro'], ['bloqueios', 'Bloqueios'], ['clientes', 'Clientes'], ['servicos', 'Serviços']].map(([id, lb]) => chip(id, lb, sec, setSec))}
+        </div>
+      </div>
+
+      <div className="px-5 pt-3 pb-8">
+        {loading && <p className="text-[14px] text-soft">Carregando...</p>}
+
+        {!loading && sec === 'agenda' && <>
+          <div className="grid grid-cols-3 gap-2.5 md:max-w-[640px]">
+            {tiles.map(([lb, n, ic], i) => (
+              <div key={lb} className={`rounded-[20px] p-3 ${i === 0 ? 'bg-butter' : i === 1 ? 'bg-lime' : 'bg-white border border-line'}`}>
+                <Icon name={ic} size={18} />
+                <p className="font-display text-[28px] font-bold leading-none mt-2">{n}</p>
+                <p className="text-[11.5px] font-semibold mt-1 leading-tight">{lb}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2 mt-5 overflow-x-auto no-scrollbar snap-x scroll-px-5 -mx-5 px-5">
+            {[['hoje', 'Hoje'], ['proximos', 'Próximos'], ['historico', 'Histórico']].map(([id, lb]) => chip(id, lb, flt, setFlt))}
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 items-start">
+            {list.length === 0 && <div className="md:col-span-2 rounded-[22px] border border-dashed border-forest/30 p-6 text-center"><Icon name="CalendarX2" size={26} className="mx-auto" /><p className="font-bold mt-2">Nenhum atendimento aqui</p><p className="text-[13px] text-soft mt-1">Quando alguém agendar, aparece nesta lista.</p></div>}
+            {list.map(b => (
+              <article key={b.id} className="bg-white border border-line rounded-[22px] overflow-hidden">
+                <div className="px-4 py-2.5 flex items-center justify-between bg-forest/[.04]">
+                  <span className="font-bold text-[14px]">{shortLabel(b.date)} às {b.time}</span>
+                  <span className={`text-[11.5px] font-bold rounded-full px-2.5 py-0.5 ${STATUS_STYLE[b.status]}`}>{b.status}</span>
+                </div>
+                <div className="p-4">
+                  <p className="font-bold text-[15px]">{b.name}</p>
+                  <a href={`https://wa.me/55${b.phone}`} target="_blank" rel="noopener noreferrer" className="text-[13px] underline underline-offset-2 inline-flex items-center gap-1 mt-0.5"><Icon name="MessageCircle" size={14} />{maskPhone(b.phone)}</a>
+                  <p className="text-[13.5px] mt-2 leading-snug">{b.services.map(svcName).join(' + ')}</p>
+                  <p className="text-[12.5px] text-soft mt-1">{brl(b.total)} · {b.pay}</p>
+                  {b.pay.startsWith('Sinal via Pix') && <button onClick={() => act(() => api.setPaid(b.id, !b.paid), b.paid ? 'Sinal desmarcado' : 'Sinal marcado como recebido')} aria-pressed={b.paid} className={`mt-3 h-9 px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5 border ${b.paid ? 'bg-lime border-forest' : 'bg-white border-forest/40'}`}><Icon name={b.paid ? 'CheckCheck' : 'Circle'} size={15} />{b.paid ? `Sinal de ${brl(b.sinal)} recebido` : `Marcar sinal de ${brl(b.sinal)} recebido`}</button>}
+                  {b.status === 'Confirmado' && (
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button onClick={() => act(() => api.complete(b.id), 'Atendimento concluído, selo adicionado')} className="h-11 rounded-full bg-forest text-cream font-bold text-[14px] flex items-center justify-center gap-1.5"><Icon name="Check" size={17} />Concluir</button>
+                      <button onClick={() => act(() => api.updateBooking(b.id, { status: 'Cancelado' }), 'Horário cancelado')} className="h-11 rounded-full bg-forest/[.07] font-bold text-[14px] flex items-center justify-center gap-1.5"><Icon name="X" size={16} />Cancelar</button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          {wait.length > 0 && (
+            <section className="mt-6 rounded-[22px] bg-butter/45 border border-butter p-4">
+              <h3 className="font-bold text-[15px] flex items-center gap-2"><Icon name="BellRing" size={17} />Lista de espera</h3>
+              <ul className="mt-2 divide-y divide-forest/10">
+                {wait.map(w => <li key={w.id} className="py-2 flex items-center justify-between gap-3 text-[13.5px]"><span><b>{w.name}</b><br /><span className="text-soft">{shortLabel(w.date)}</span></span><a href={`https://wa.me/55${w.phone}`} target="_blank" rel="noopener noreferrer" aria-label={`Chamar ${w.name} no WhatsApp`} className="w-10 h-10 rounded-full bg-forest text-lime flex items-center justify-center shrink-0"><Icon name="MessageCircle" size={18} /></a></li>)}
+              </ul>
+            </section>
+          )}
+        </>}
+
+        {!loading && sec === 'financeiro' && <FinanceReport all={all} showToast={showToast} />}
+
+        {!loading && sec === 'bloqueios' && <>
+          <p className="text-[13.5px] text-soft">Toque num horário livre para bloquear (folga, consulta, imprevisto). Toque de novo para liberar.</p>
+          <div className="-mx-5 px-5 mt-3 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5 pb-1">
+            {DAYS.map(d => {
+              const sel = d.key === bDay; const has = blocks.some(x => x.date === d.key);
+              return <button key={d.key} onClick={() => setBDay(d.key)} aria-pressed={sel} className={`snap-start shrink-0 w-[58px] py-2 rounded-2xl border flex flex-col items-center ${sel ? 'bg-forest text-cream border-forest' : 'bg-white border-line'}`}><span className={`text-[12px] ${sel ? 'text-cream/80' : 'text-soft'}`}>{WD[d.d.getDay()]}</span><span className="font-display text-[20px] font-bold leading-tight">{d.d.getDate()}</span><span className={`h-1.5 w-1.5 rounded-full mt-0.5 ${has ? 'bg-butter' : 'bg-transparent'}`} /></button>;
+            })}
+          </div>
+          <h3 className="font-bold text-[15px] mt-5 mb-3">{longLabel(bDay)}</h3>
+          {wholeDay
+            ? <div className="rounded-2xl bg-butter/45 border border-butter p-4 text-center"><p className="font-bold">Dia inteiro bloqueado</p><button onClick={() => act(() => api.removeBlock(wholeDay.id), 'Dia liberado')} className="mt-3 h-11 px-5 rounded-full bg-forest text-cream font-bold text-[14px]">Liberar o dia</button></div>
+            : <>
+              <div className="grid grid-cols-3 md:grid-cols-4 gap-2.5">
+                {SLOTS.map(s => { const st = slotState(s); return (
+                  <button key={s} onClick={() => toggleSlot(s)} disabled={st === 'booked'} className={`h-[62px] rounded-2xl border flex flex-col items-center justify-center gap-1 ${st === 'booked' ? 'busy-slot border-line text-forest/45' : st === 'blocked' ? 'bg-forest text-cream border-forest' : 'bg-white border-line'}`}>
+                    <span className="font-bold text-[16px] leading-none">{s}</span>
+                    <span className="text-[10.5px] font-semibold">{st === 'booked' ? 'reservado' : st === 'blocked' ? 'bloqueado' : 'livre'}</span>
+                  </button>); })}
+              </div>
+              <button onClick={() => act(() => api.addBlock(bDay, null), 'Dia bloqueado')} className="mt-4 w-full h-12 rounded-full border-2 border-forest font-bold text-[14.5px] flex items-center justify-center gap-2"><Icon name="CalendarOff" size={18} />Bloquear o dia inteiro</button>
+            </>}
+        </>}
+
+        {!loading && sec === 'clientes' && <>
+          <label htmlFor="qc" className="sr-only">Buscar cliente</label>
+          <input id="qc" className={inputCls} placeholder="Buscar por nome ou telefone" value={q} onChange={e => setQ(e.target.value)} />
+          <div className="mt-4 grid gap-3 md:grid-cols-2 items-start">
+            {shownClients.length === 0 && <p className="md:col-span-2 text-[14px] text-soft text-center py-6">Nenhuma cliente encontrada.</p>}
+            {shownClients.map(c => (
+              <article key={c.id} className="bg-white border border-line rounded-[22px] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><p className="font-bold text-[15px]">{c.name || 'Sem nome'}</p><a href={`https://wa.me/55${c.phone}`} target="_blank" rel="noopener noreferrer" className="text-[13px] underline underline-offset-2">{maskPhone(c.phone || '')}</a></div>
+                  <span className="text-[12px] font-bold bg-butter rounded-full px-2.5 py-1 shrink-0">{all.filter(b => b.userId === c.id && b.status === 'Concluído').length} atendimentos</span>
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="text-[13px] font-semibold flex items-center gap-1.5"><Icon name="Sparkles" size={15} />{c.stamps} de {STAMP_GOAL} selos</span>
+                  <div className="flex items-center gap-2">
+                    <button aria-label="Tirar um selo" onClick={() => act(() => api.setStamps(c.id, Math.max(0, c.stamps - 1)), 'Selos atualizados')} className="w-9 h-9 rounded-full bg-forest/[.07] flex items-center justify-center"><Icon name="Minus" size={16} /></button>
+                    <button aria-label="Dar um selo" onClick={() => act(() => api.setStamps(c.id, c.stamps + 1), 'Selos atualizados')} className="w-9 h-9 rounded-full bg-forest text-cream flex items-center justify-center"><Icon name="Plus" size={16} /></button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>}
+
+        {!loading && sec === 'servicos' && <>
+          <p className="text-[13.5px] text-soft">Mude preço e duração, ou esconda um serviço do app.</p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
+            {svcs.map(s => {
+              const upd = patch => setSvcs(l => l.map(x => x.id === s.id ? { ...x, ...patch } : x));
+              return (
+                <article key={s.id} className="bg-white border border-line rounded-[22px] p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><p className="font-bold text-[14.5px] leading-snug">{s.name}</p><p className="text-[12px] text-soft">{s.cat}</p></div>
+                    <button role="switch" aria-checked={s.active !== false} aria-label={`Mostrar ${s.name} no app`} onClick={() => upd({ active: s.active === false })} className={`w-12 h-7 rounded-full p-0.5 shrink-0 transition-colors ${s.active !== false ? 'bg-forest' : 'bg-forest/20'}`}><span className={`block w-6 h-6 rounded-full bg-cream transition-transform ${s.active !== false ? 'translate-x-5' : ''}`} /></button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    <div><label htmlFor={`p-${s.id}`} className="block text-[12.5px] font-semibold mb-1">Preço (R$)</label><input id={`p-${s.id}`} className={inputCls} inputMode="decimal" value={s.price} onChange={e => upd({ price: e.target.value.replace(',', '.') })} /></div>
+                    <div><label htmlFor={`m-${s.id}`} className="block text-[12.5px] font-semibold mb-1">Duração (min)</label><input id={`m-${s.id}`} className={inputCls} inputMode="numeric" value={s.min} onChange={e => upd({ min: e.target.value.replace(/\D/g, '') })} /></div>
+                  </div>
+                  <button onClick={() => { const price = parseFloat(s.price), min = parseInt(s.min, 10); if (!(price >= 0) || !(min > 0)) return showToast('Confira o preço e a duração.'); act(() => api.saveService({ ...s, price, min }), 'Serviço salvo'); }} className="mt-3 w-full h-11 rounded-full bg-forest text-cream font-bold text-[14px]">Salvar</button>
+                </article>
+              );
+            })}
+          </div>
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- App ---------- */
+function App() {
+  const [tab, setTab] = useState('agendar');
+  const [cat, setCat] = useState('Todos');
+  const [cart, setCart] = useState(() => { try { const c = JSON.parse(localStorage.getItem('rn_cart') || '[]'); return Array.isArray(c) ? c : []; } catch (e) { return []; } });
+  const [flow, setFlow] = useState(null); // null | auth | date | checkout | pix | done
+  const [authFor, setAuthFor] = useState('book');
+  const [date, setDate] = useState(null);
+  const [time, setTime] = useState(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [pay, setPay] = useState('pix');
+  const [card, setCard] = useState({ num: '', exp: '', cvv: '', holder: '' });
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [, setSvcVer] = useState(0);
+  const [resched, setResched] = useState(null);
+  const [last, setLast] = useState(null);
+  const [sheet, setSheet] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [waitlist, setWaitlist] = useState([]);
+  const [wl, setWl] = useState({ name: '', phone: '' });
+  const [pCat, setPCat] = useState('Todos');
+  const [liked, setLiked] = useState([]);
+
+  const t = totals(cart);
+  const todayKey = keyOf(new Date());
+  const freeToday = DAYS.some(d => d.key === todayKey) && dayFree(todayKey, busy).length > 0;
+  const isAdmin = !!user && user.role === 'admin';
+  const showToast = m => { setToast(m); clearTimeout(window.__toastT); window.__toastT = setTimeout(() => setToast(null), 2800); };
+
+  const refresh = async (u = user) => {
+    try { setBusy(await api.busy()); } catch (e) {}
+    if (u) { try { setBookings(await api.myBookings(u)); } catch (e) {} } else setBookings([]);
+  };
+  useEffect(() => { try { localStorage.setItem('rn_cart', JSON.stringify(cart)); } catch (e) {} }, [cart]);
+  useEffect(() => {
+    api.services().then(list => { if (list && list.length) { SERVICES.splice(0, SERVICES.length, ...list); setSvcVer(v => v + 1); } }).catch(() => {});
+    api.session().then(u => { setUser(u); setReady(true); }).catch(() => setReady(true));
+    return api.onAuth(u => { setUser(u); setReady(true); });
+  }, []);
+  useEffect(() => {
+    refresh(user);
+    if (user) { setName(n => n || user.name || ''); setPhone(p => p || maskPhone(user.phone || '')); }
+  }, [user && user.id]);
+  useEffect(() => { if (tab === 'horarios' && user) api.session().then(u => u && setUser(u)).catch(() => {}); }, [tab]);
+  useEffect(() => { if (tab === 'painel' && !isAdmin) setTab('agendar'); }, [user]);
+  useEffect(() => {
+    if (user && flow === 'auth') { if (authFor === 'book') begin(); else setFlow(null); }
+  }, [user && user.id, flow]);
+
+  const toggle = id => setCart(c => c.includes(id) ? c.filter(x => x !== id) : [...c, id]);
+  const firstFreeDay = () => (DAYS.find(d => dayFree(d.key, busy).length) || DAYS[0]).key;
+  const begin = () => { setDate(firstFreeDay()); setTime(null); setFlow('date'); };
+  const startBooking = () => { if (!user) { setAuthFor('book'); setFlow('auth'); return; } begin(); };
+  const exitFlow = () => { setFlow(null); if (resched) { setResched(null); setCart([]); } };
+  const resetAll = () => { setFlow(null); setCart([]); setDate(null); setTime(null); setResched(null); setTried(false); setCard({ num: '', exp: '', cvv: '', holder: '' }); };
+  const openAuth = (forWhat) => { setAuthFor(forWhat); setFlow('auth'); };
+  const signOut = async () => { await api.out(); setUser(null); setBookings([]); setName(''); setPhone(''); setTab('agendar'); showToast('Você saiu da conta'); };
+
+  const startResched = b => {
+    setCart(b.services); setName(b.name); setPhone(maskPhone(b.phone)); setResched(b.code);
+    setDate(firstFreeDay()); setTime(null); setSheet(null); setTab('agendar'); setFlow('date');
+  };
+  const lastConfirmed = [...bookings].reverse().find(b => b.status === 'Confirmado');
+
+  const finalize = async payLabel => {
+    if (saving) return; setSaving(true);
+    try {
+      const b = await api.createBooking({ user, name: name.trim(), phone: phone.replace(/\D/g, ''), date, time, services: [...cart], total: t.total, sinal: t.sinal, pay: payLabel });
+      if (user.phone !== b.phone || user.name !== b.name) api.updateProfile(user, { name: b.name, phone: b.phone }).catch(() => {});
+      setLast(b); setFlow('done'); refresh();
+    } catch (e) {
+      showToast('Esse horário acabou de ser reservado. Escolha outro.'); setTime(null); setFlow('date'); refresh();
+    } finally { setSaving(false); }
+  };
+  const confirmResched = async () => {
+    const old = bookings.find(b => b.code === resched);
+    try { await api.updateBooking(old.id, { date, time }); setLast({ ...old, date, time, rescheduled: true }); setFlow('done'); refresh(); }
+    catch (e) { showToast('Não foi possível remarcar. Escolha outro horário.'); setTime(null); refresh(); }
+  };
+
+  const nameOk = name.trim().split(/\s+/).filter(Boolean).length >= 2;
+  const phoneOk = phone.replace(/\D/g, '').length >= 10;
+  const cardOk = card.num.replace(/\D/g, '').length >= 13 && card.exp.length === 5 && card.cvv.length >= 3 && card.holder.trim().length > 2;
+  const submitCheckout = () => {
+    setTried(true);
+    if (!nameOk || !phoneOk) return;
+    if (pay === 'card' && !cardOk) return;
+    if (pay === 'pix') setFlow('pix');
+    else finalize(pay === 'card' ? 'Cartão de crédito (pago)' : 'Pagar no atendimento');
+  };
+
+/* ----- Telas de fluxo ----- */
+  const slotsFree = date ? dayFree(date, busy) : [];
+  const selDay = date ? fromKey(date) : null;
+
+  const dateScreen = (
+    <Screen
+      title={resched ? 'Remarcar horário' : 'Escolha o horário'}
+      step={resched ? null : 1}
+      onBack={exitFlow}
+      footer={
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] text-soft">{time ? 'Horário escolhido' : 'Selecione um horário'}</p>
+            <p className="font-bold text-[15px] truncate">{time ? `${shortLabel(date)} às ${time}` : '-'}</p>
+          </div>
+          <button disabled={!time} onClick={() => resched ? confirmResched() : setFlow('checkout')} className="h-[52px] px-6 rounded-full bg-forest text-cream font-bold text-[15px] flex items-center gap-2 disabled:opacity-35">
+            {resched ? 'Confirmar novo horário' : 'Continuar'}<Icon name="ArrowRight" size={18} />
+          </button>
+        </div>
+      }
+    >
+      <div className="bg-white border border-line rounded-2xl p-3 flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-butter flex items-center justify-center shrink-0"><Icon name="Sparkles" size={20} /></div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] font-bold truncate">{t.items.map(s => s.name).join(' + ')}</p>
+          <p className="text-[12.5px] text-soft">{dur(t.min)} · {brl(t.total)}</p>
+        </div>
+      </div>
+
+      <div className="flex items-baseline justify-between mt-6 mb-2">
+        <h3 className="font-display text-[18px] font-bold capitalize">{selDay ? `${MOL[selDay.getMonth()]} ${selDay.getFullYear()}` : ''}</h3>
+        <span className="text-[12px] text-soft flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-lime border border-forest/30" />com horários</span>
+      </div>
+      <div className="-mx-5 px-5 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5 snap-mandatory pb-1">
+        {DAYS.map(d => {
+          const free = dayFree(d.key, busy).length; const sel = d.key === date;
+          return (
+            <button key={d.key} onClick={() => { setDate(d.key); setTime(null); }} aria-pressed={sel}
+              className={`snap-start shrink-0 w-[62px] py-2.5 rounded-2xl border flex flex-col items-center gap-0.5 transition-colors ${sel ? 'bg-forest text-cream border-forest' : 'bg-white border-line'}`}>
+              <span className={`text-[12px] ${sel ? 'text-cream/80' : 'text-soft'}`}>{WD[d.d.getDay()]}</span>
+              <span className="font-display text-[22px] font-bold leading-none">{d.d.getDate()}</span>
+              <span className={`mt-1 h-1.5 w-1.5 rounded-full ${free ? 'bg-lime' : sel ? 'bg-cream/30' : 'bg-forest/15'} ${free && !sel ? 'ring-1 ring-forest/30' : ''}`} />
+              <span className={`text-[10.5px] ${sel ? 'text-cream/80' : 'text-soft'}`}>{free ? `${free} livres` : 'lotado'}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <h3 className="font-bold text-[15px] mt-6 mb-3">{date ? longLabel(date) : ''}</h3>
+      {slotsFree.length > 0 ? (
+        <div className="grid grid-cols-3 md:grid-cols-4 gap-2.5">
+          {SLOTS.map(s => {
+            const taken = isBusy(date, s, busy); const sel = time === s;
+            return (
+              <button key={s} disabled={taken} onClick={() => setTime(s)} aria-pressed={sel}
+                className={`h-[62px] rounded-2xl border flex flex-col items-center justify-center gap-1 transition-colors ${taken ? 'busy-slot border-line bg-forest/[.03] text-forest/35' : sel ? 'bg-forest text-cream border-forest' : 'bg-white border-line'}`}>
+                <span className={`font-bold text-[16px] leading-none ${taken ? 'line-through' : ''}`}>{s}</span>
+                {taken ? <span className="text-[10.5px]">ocupado</span> : <span className="text-[10.5px] font-bold bg-lime text-forest rounded-full px-2 py-px">livre</span>}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-butter bg-butter/30 p-4 text-center">
+          <Icon name="CalendarX2" size={26} className="mx-auto" />
+          <p className="font-bold mt-2">Agenda lotada neste dia</p>
+          <p className="text-[13px] text-soft mt-1">Entre na lista de espera e a Rafa avisa no WhatsApp se abrir uma vaga.</p>
+        </div>
+      )}
+      {date && (waitlist.includes(date)
+        ? <p className="mt-4 text-[13px] font-semibold bg-lime rounded-full px-4 py-2 flex items-center gap-2 w-fit"><Icon name="BellRing" size={16} />Você está na lista de espera deste dia</p>
+        : <button onClick={() => { setWl({ name, phone }); setSheet({ type: 'waitlist' }); }}
+            className={slotsFree.length ? 'mt-4 text-[14px] font-semibold underline underline-offset-4 flex items-center gap-2' : 'mt-4 w-full h-[52px] rounded-full bg-butter border border-forest font-bold text-[15px] flex items-center justify-center gap-2'}>
+            <Icon name="Bell" size={18} />Entrar na Lista de Espera
+          </button>)}
+      <p className="text-[12px] text-soft mt-5 flex gap-2"><Icon name="Info" size={14} className="shrink-0 mt-0.5" />Reservamos {dur(t.min)} na agenda para os serviços escolhidos.</p>
+    </Screen>
+  );
+
+  const payOpts = [
+    { id: 'pix', icon: 'QrCode', title: 'Pagar sinal via Pix', sub: `Sinal de ${brl(t.sinal)} (30%), com QR Code e Copia e Cola` },
+    { id: 'card', icon: 'CreditCard', title: 'Cartão de Crédito', sub: `${brl(t.total)} em até 3x sem juros` },
+    { id: 'local', icon: 'Wallet', title: 'Pagar no Atendimento', sub: 'Sem sinal. Pix, cartão ou dinheiro no dia' }
+  ].filter(o => DEMO || o.id !== 'card'); // cartão só na demonstração até existir integração de pagamento
+  const checkoutScreen = (
+    <Screen title="Seus dados" step={2} onBack={() => setFlow('date')}
+      footer={<button onClick={submitCheckout} className={BtnMain}>
+        {pay === 'pix' ? `Pagar sinal de ${brl(t.sinal)}` : pay === 'card' ? `Pagar ${brl(t.total)}` : 'Confirmar agendamento'}<Icon name="ArrowRight" size={19} />
+      </button>}>
+      <div className="space-y-4">
+        <Field id="nome" label="Nome completo" placeholder="Maria da Silva" autoComplete="name" value={name} onChange={e => setName(e.target.value)} error={tried && !nameOk ? 'Digite nome e sobrenome.' : ''} />
+        <Field id="zap" label="WhatsApp" placeholder="(11) 99999-0000" inputMode="tel" autoComplete="tel" value={phone} onChange={e => setPhone(maskPhone(e.target.value))} error={tried && !phoneOk ? 'Digite o DDD e o número completo.' : ''} />
+      </div>
+
+      <section className="mt-6 bg-white border border-line rounded-[22px] p-4">
+        <h3 className="font-display text-[18px] font-bold mb-3">Resumo</h3>
+        <div className="flex items-center gap-2 text-[14px] font-semibold bg-lime rounded-xl px-3 py-2"><Icon name="CalendarCheck" size={17} />{longLabel(date)} às {time}</div>
+        <ul className="mt-3 divide-y divide-line">
+          {t.items.map(s => (
+            <li key={s.id} className="py-2.5 flex items-start justify-between gap-3">
+              <div className="min-w-0"><p className="text-[14px] font-semibold leading-snug">{s.name}</p><p className="text-[12px] text-soft">{s.min} min</p></div>
+              <p className="text-[14px] font-semibold shrink-0">{brl(s.price)}</p>
+            </li>
+          ))}
+        </ul>
+        {t.combo > 0 && <div className="flex justify-between text-[14px] py-2 text-forest font-semibold"><span className="flex items-center gap-1.5"><Icon name="Gift" size={15} />Desconto combo</span><span>-{brl(t.combo)}</span></div>}
+        <div className="flex justify-between items-baseline pt-3 border-t border-line"><span className="text-[14px] text-soft">Total · {dur(t.min)}</span><span className="font-display text-[24px] font-bold">{brl(t.total)}</span></div>
+      </section>
+
+      <section className="mt-4 bg-white border border-line rounded-[22px] p-4 flex gap-3">
+        <div className="w-10 h-10 rounded-xl bg-butter flex items-center justify-center shrink-0"><Icon name="MapPin" size={20} /></div>
+        <div><p className="font-bold text-[14px]">{STUDIO.name}</p><p className="text-[13px] text-soft leading-snug">{STUDIO.address}</p></div>
+      </section>
+
+      <section className="mt-4 rounded-[22px] border border-line p-4 bg-forest/[.03]">
+        <h3 className="font-bold text-[14px] flex items-center gap-2"><Icon name="ShieldCheck" size={18} />Política de cancelamento</h3>
+        <ul className="mt-2 text-[13px] text-soft space-y-1.5 leading-snug">
+          <li>Remarque ou cancele até 24 horas antes, sem custo.</li>
+          <li>Com menos de 24 horas ou em caso de falta, o sinal não é devolvido.</li>
+          <li>Atrasos acima de 15 minutos podem reduzir os serviços do dia.</li>
+        </ul>
+      </section>
+
+      <h3 className="font-display text-[18px] font-bold mt-7 mb-3">Como você quer pagar?</h3>
+      <div className="space-y-2.5" role="radiogroup" aria-label="Forma de pagamento">
+        {payOpts.map(o => (
+          <button key={o.id} role="radio" aria-checked={pay === o.id} onClick={() => setPay(o.id)}
+            className={`w-full text-left rounded-2xl border p-3.5 flex items-center gap-3 transition-colors ${pay === o.id ? 'border-forest bg-lime/45' : 'border-line bg-white'}`}>
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${pay === o.id ? 'bg-forest text-lime' : 'bg-forest/[.07]'}`}><Icon name={o.icon} size={21} /></div>
+            <div className="min-w-0 flex-1"><p className="font-bold text-[14.5px]">{o.title}</p><p className="text-[12.5px] text-soft leading-snug">{o.sub}</p></div>
+            <span className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${pay === o.id ? 'border-forest' : 'border-forest/30'}`}>{pay === o.id && <span className="w-2.5 h-2.5 rounded-full bg-forest" />}</span>
+          </button>
+        ))}
+      </div>
+      {pay === 'card' && (
+        <div className="mt-3 space-y-3 bg-white border border-line rounded-2xl p-4 fade-in">
+          <Field id="cnum" label="Número do cartão" inputMode="numeric" autoComplete="cc-number" placeholder="0000 0000 0000 0000" value={card.num} onChange={e => setCard({ ...card, num: maskCard(e.target.value) })} error={tried && card.num.replace(/\D/g, '').length < 13 ? 'Confira o número do cartão.' : ''} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="cexp" label="Validade" inputMode="numeric" placeholder="MM/AA" value={card.exp} onChange={e => setCard({ ...card, exp: maskExp(e.target.value) })} error={tried && card.exp.length < 5 ? 'Use MM/AA.' : ''} />
+            <Field id="ccvv" label="CVV" inputMode="numeric" placeholder="123" value={card.cvv} onChange={e => setCard({ ...card, cvv: e.target.value.replace(/\D/g, '').slice(0, 4) })} error={tried && card.cvv.length < 3 ? 'Mínimo 3 dígitos.' : ''} />
+          </div>
+          <Field id="cname" label="Nome no cartão" placeholder="MARIA DA SILVA" autoComplete="cc-name" value={card.holder} onChange={e => setCard({ ...card, holder: e.target.value.toUpperCase() })} error={tried && card.holder.trim().length < 3 ? 'Digite o nome impresso.' : ''} />
+          <p className="text-[12px] text-soft">Demonstração: os dados do cartão não são enviados nem guardados.</p>
+        </div>
+      )}
+    </Screen>
+  );
+
+  /* ----- Confirmação ----- */
+  const doneScreen = last && (() => {
+    const lt = totals(last.services);
+    const start = fromKey(last.date); const [hh, mm] = last.time.split(':').map(Number); start.setHours(hh, mm);
+    const end = new Date(start.getTime() + lt.min * 60000);
+    const fmt = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+    const cal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Unhas com Rafa Augusto')}&dates=${fmt(start)}/${fmt(end)}&location=${encodeURIComponent(STUDIO.address)}&details=${encodeURIComponent(lt.items.map(s => s.name).join(', ') + ' (' + last.code + ')')}`;
+    const msg = `Olá, Rafa! Aqui é ${last.name}. ${last.rescheduled ? 'Remarquei' : 'Agendei'} (${last.code}): ${lt.items.map(s => s.name).join(' + ')}, ${longLabel(last.date)} às ${last.time}. Total ${brl(last.total)}. Pagamento: ${last.pay}.`;
+    const wa = `https://wa.me/${STUDIO.whatsapp}?text=${encodeURIComponent(msg)}`;
+    return (
+      <div className="absolute inset-0 z-40 bg-cream md:bg-sand flex justify-center slide-in">
+       <div className="w-full min-h-0 bg-cream flex flex-col md:max-w-[640px] md:my-6 md:rounded-[28px] md:border md:border-line md:overflow-hidden md:shadow-[0_24px_60px_-24px_rgba(31,46,34,.35)]">
+        <div className="flex-1 overflow-y-auto no-scrollbar px-5 pb-6" style={{ paddingTop: 'max(28px, env(safe-area-inset-top))' }}>
+          <div className="text-center">
+            <div className="pop mx-auto w-[76px] h-[76px] rounded-full bg-lime flex items-center justify-center"><Icon name="Check" size={40} sw={3} /></div>
+            <h2 className="font-display text-[28px] font-bold leading-tight mt-4">{last.rescheduled ? 'Horário remarcado' : 'Agendamento confirmado'}</h2>
+            <p className="text-[14px] text-soft mt-1">Código {last.code}. Te esperamos, {last.name.split(' ')[0]}!</p>
+          </div>
+          <section className="mt-6 bg-white border border-line rounded-[24px] overflow-hidden">
+            <div className="bg-butter px-4 py-3 flex items-center gap-2 font-bold text-[15px]"><Icon name="CalendarCheck" size={18} />{longLabel(last.date)} às {last.time}</div>
+            <div className="p-4 space-y-3">
+              {lt.items.map(s => <div key={s.id} className="flex justify-between gap-3 text-[14px]"><span>{s.name}</span><span className="font-semibold shrink-0">{brl(s.price)}</span></div>)}
+              {lt.combo > 0 && <div className="flex justify-between text-[14px] font-semibold"><span>Desconto combo</span><span>-{brl(lt.combo)}</span></div>}
+              <div className="flex justify-between pt-3 border-t border-line"><span className="text-soft text-[14px]">Total · {dur(lt.min)}</span><span className="font-bold text-[16px]">{brl(last.total)}</span></div>
+              <div className="flex justify-between text-[13px]"><span className="text-soft">Pagamento</span><span className="font-semibold text-right">{last.pay}</span></div>
+              <div className="flex gap-2 text-[13px] text-soft pt-1"><Icon name="MapPin" size={15} className="shrink-0 mt-0.5" />{STUDIO.address}</div>
+            </div>
+          </section>
+          <div className="mt-4 grid gap-2.5">
+            <a href={cal} target="_blank" rel="noopener noreferrer" className="h-[52px] rounded-full bg-forest text-cream font-bold flex items-center justify-center gap-2"><Icon name="CalendarPlus" size={19} />Salvar na Agenda</a>
+            <a href={wa} target="_blank" rel="noopener noreferrer" className="h-[52px] rounded-full border-2 border-forest font-bold flex items-center justify-center gap-2 bg-lime"><Icon name="MessageCircle" size={19} />Enviar comprovante no WhatsApp</a>
+          </div>
+          <section className="mt-5 rounded-[22px] bg-butter/45 border border-butter p-4">
+            <h3 className="font-bold text-[14.5px] flex items-center gap-2"><Icon name="Smartphone" size={18} />Atalho na tela inicial</h3>
+            <p className="text-[13px] mt-1.5 leading-snug">Abra seus horários em um toque, como um app.</p>
+            <ul className="text-[13px] mt-2 space-y-1 text-forest/85">
+              <li><b>iPhone:</b> toque em Compartilhar e escolha Adicionar à Tela de Início.</li>
+              <li><b>Android:</b> toque no menu do navegador e escolha Instalar app.</li>
+            </ul>
+          </section>
+          <p className="text-[13px] mt-4 text-center text-soft">+1 selo no Cartão Fidelidade quando o atendimento for concluído.</p>
+        </div>
+        <div className="px-5 pt-3 border-t border-line" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+          <button onClick={() => { resetAll(); setTab('horarios'); }} className={BtnMain}>Ver Meus Horários</button>
+          <button onClick={() => { resetAll(); setTab('agendar'); }} className="w-full h-11 mt-1 font-semibold text-[14px] text-soft">Voltar ao início</button>
+        </div>
+       </div>
+      </div>
+    );
+  })();
+
+  /* ----- Meus Horários ----- */
+  const mine = bookings.filter(b => b.status === 'Confirmado').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const past = bookings.filter(b => b.status !== 'Confirmado').sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 5);
+  const stamps = (user && user.stamps) || 0;
+  const cancelTarget = sheet && sheet.type === 'cancel' ? bookings.find(b => b.code === sheet.code) : null;
+
+/* ----- Portfólio ----- */
+  const pItems = PORT.filter(p => pCat === 'Todos' || SERVICES.find(s => s.id === p.svc).cat === pCat);
+  const photo = sheet && sheet.type === 'photo' ? PORT.find(p => p.id === sheet.id) : null;
+  const catChip = (c, cur, set) => (
+    <button key={c} onClick={() => set(c)} aria-pressed={cur === c} className={`snap-start shrink-0 h-10 px-4 rounded-full text-[14px] font-semibold border transition-colors ${cur === c ? 'bg-lime border-forest' : 'bg-white border-line text-soft'}`}>{c}</button>
+  );
+
+  return (
+    <div className="h-full w-full">
+      <div className="relative h-full w-full overflow-hidden bg-cream flex flex-col">
+
+        {/* ---------- Agendar (home) ---------- */}
+        {tab === 'agendar' && (
+          <div className="flex-1 overflow-y-auto no-scrollbar page">
+            <header className="px-5 pb-2" style={{ paddingTop: 'max(20px, env(safe-area-inset-top))' }}>
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] text-soft flex items-center gap-1"><Icon name="MapPin" size={14} />Consolação, São Paulo</span>
+                {freeToday
+                  ? <span className="inline-flex items-center gap-1.5 bg-lime rounded-full px-3 py-1 text-[12px] font-bold"><span className="w-1.5 h-1.5 rounded-full bg-forest" />Disponível hoje</span>
+                  : <span className="inline-flex items-center gap-1.5 bg-forest/[.07] rounded-full px-3 py-1 text-[12px] font-bold text-soft">Hoje sem horários</span>}
+              </div>
+              <div className="mt-5 flex items-center gap-4">
+                <div className="w-[92px] h-[92px] rounded-full overflow-hidden ring-4 ring-butter shrink-0"><Avatar /></div>
+                <div className="min-w-0">
+                  <h1 className="font-display text-[30px] leading-[1.02] font-bold">Rafa Augusto</h1>
+                  <p className="text-[14px] text-soft mt-1">Nail Designer Especialista</p>
+                  <div className="mt-2 inline-flex items-center gap-1.5 bg-butter rounded-full px-2.5 py-1 text-[12.5px] font-bold">
+                    <Icon name="Star" size={13} fill="currentColor" sw={0} />4.9<span className="font-medium">· 150 avaliações</span>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2.5 md:max-w-[520px]">
+                <button onClick={() => setTab('portfolio')} className="h-12 rounded-full bg-forest text-cream font-bold text-[14px] flex items-center justify-center gap-2"><Icon name="Images" size={18} />Ver Portfólio</button>
+                <button onClick={() => !user ? openAuth('tab') : lastConfirmed ? startResched(lastConfirmed) : showToast('Você ainda não tem horário para reagendar.')} className="h-12 rounded-full border-2 border-forest font-bold text-[13.5px] leading-tight flex items-center justify-center gap-1.5 px-2"><Icon name="RotateCcw" size={16} />Reagendar último horário</button>
+              </div>
+            </header>
+
+            <button onClick={() => setSheet({ type: 'promo' })} className="mx-5 mt-4 w-[calc(100%-2.5rem)] text-left bg-butter rounded-[24px] p-4 relative overflow-hidden">
+              <span className="absolute -right-6 -bottom-10 w-32 h-32 rounded-full bg-white/35" />
+              <span className="absolute right-12 -top-6 w-14 h-14 rounded-full bg-white/25" />
+              <span className="relative flex items-start gap-3">
+                <span className="w-11 h-11 rounded-2xl bg-forest text-lime flex items-center justify-center shrink-0"><Icon name="Gift" size={22} /></span>
+                <span className="min-w-0">
+                  <span className="block font-display text-[18px] font-bold leading-tight">Cartão Fidelidade ou Combo Manutenção + Esmaltação</span>
+                  <span className="block text-[13px] mt-1 leading-snug">Combo com R$ 20 de desconto, ou 8 selos para ganhar 50% off.</span>
+                  <span className="mt-2 inline-flex items-center gap-1 text-[13px] font-bold underline underline-offset-4">Ver ofertas<Icon name="ChevronRight" size={15} /></span>
+                </span>
+              </span>
+            </button>
+
+            <div className="sticky top-0 z-10 bg-cream/95 backdrop-blur pt-4 pb-3">
+              <div className="px-5 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5" role="tablist" aria-label="Categorias de serviço">
+                {CATS.map(c => catChip(c, cat, setCat))}
+              </div>
+            </div>
+
+            <div className="px-5 pb-6 space-y-6">
+              {(cat === 'Todos' ? CATS.slice(1) : [cat]).map(c => (
+                <section key={c}>
+                  <div className="flex items-baseline justify-between mb-3">
+                    <h2 className="font-display text-[20px] font-bold">{c}</h2>
+                    <span className="text-[12.5px] text-soft">{SERVICES.filter(s => s.cat === c && s.active !== false).length} serviços</span>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2 items-start">
+                    {SERVICES.filter(s => s.cat === c && s.active !== false).map(s => <ServiceCard key={s.id} s={s} on={cart.includes(s.id)} onToggle={() => toggle(s.id)} />)}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ---------- Portfólio ---------- */}
+        {tab === 'portfolio' && (
+          <div className="flex-1 overflow-y-auto no-scrollbar page">
+            <div className="px-5 pb-3" style={{ paddingTop: 'max(20px, env(safe-area-inset-top))' }}>
+              <h1 className="font-display text-[28px] font-bold leading-tight">Portfólio</h1>
+              <p className="text-[14px] text-soft mt-1">Trabalhos da Rafa. Toque numa foto para ver e agendar o modelo.</p>
+            </div>
+            <div className="sticky top-0 z-10 bg-cream/95 backdrop-blur py-2">
+              <div className="px-5 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5">{CATS.map(c => catChip(c, pCat, setPCat))}</div>
+            </div>
+            <div className="grid grid-cols-3 gap-[3px] mt-2 pb-6 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 md:gap-2.5 md:px-5 md:[&>button]:rounded-2xl">
+              {pItems.map(p => (
+                <button key={p.id} onClick={() => setSheet({ type: 'photo', id: p.id })} className="relative aspect-square overflow-hidden" aria-label={`Abrir ${p.t}`}>
+                  <NailArt {...p.a} className="w-full h-full" />
+                  <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 text-[11px] font-bold bg-cream/85 rounded-full px-1.5 py-0.5"><Icon name="Heart" size={11} fill={liked.includes(p.id) ? 'currentColor' : 'none'} />{p.likes + (liked.includes(p.id) ? 1 : 0)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ---------- Meus Horários ---------- */}
+        {tab === 'horarios' && (
+          <div className="flex-1 overflow-y-auto no-scrollbar pb-6 page-narrow" style={{ paddingTop: 'max(20px, env(safe-area-inset-top))' }}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h1 className="font-display text-[28px] font-bold leading-tight">Meus Horários</h1>
+                <p className="text-[14px] text-soft mt-1">{user ? 'Veja, remarque ou cancele e acompanhe seus selos.' : 'Entre na sua conta para ver seus horários e selos.'}</p>
+              </div>
+              {user && <button onClick={signOut} className="h-10 px-3.5 rounded-full bg-forest/[.07] text-[13px] font-bold flex items-center gap-1.5 shrink-0"><Icon name="LogOut" size={15} />Sair</button>}
+            </div>
+
+            {!ready && <p className="mt-6 text-[14px] text-soft">Carregando...</p>}
+
+            {ready && !user && (
+              <div className="mt-6 space-y-4">
+                <div className="rounded-[22px] border border-dashed border-forest/30 p-6 text-center">
+                  <Icon name="UserRound" size={30} className="mx-auto" />
+                  <p className="font-bold mt-2">Você ainda não entrou</p>
+                  <p className="text-[13px] text-soft mt-1">Com a conta, seus agendamentos e selos ficam guardados.</p>
+                  <button onClick={() => openAuth('tab')} className="mt-4 h-11 px-6 rounded-full bg-forest text-cream font-bold text-[14px]">Entrar ou criar conta</button>
+                </div>
+                <StampCard n={0} compact />
+              </div>
+            )}
+
+            {ready && user && (
+              <div className="mt-5 space-y-4 fade-in">
+                <div className="flex items-center gap-3 bg-white border border-line rounded-2xl p-3">
+                  <div className="w-11 h-11 rounded-full bg-butter flex items-center justify-center font-display font-bold text-[18px] shrink-0">{(user.name || user.email || '?').trim()[0].toUpperCase()}</div>
+                  <div className="min-w-0"><p className="font-bold text-[15px] truncate">{user.name || 'Cliente'}</p><p className="text-[12.5px] text-soft truncate">{user.email}</p></div>
+                </div>
+                <h2 className="font-display text-[19px] font-bold">Próximos horários</h2>
+                {mine.length === 0 ? (
+                  <div className="rounded-[22px] border border-dashed border-forest/30 p-6 text-center">
+                    <Icon name="CalendarX2" size={28} className="mx-auto" />
+                    <p className="font-bold mt-2">Nenhum horário marcado</p>
+                    <p className="text-[13px] text-soft mt-1">Escolha seus serviços e reserve em dois passos.</p>
+                    <button onClick={() => setTab('agendar')} className="mt-4 h-11 px-5 rounded-full bg-forest text-cream font-bold text-[14px]">Agendar agora</button>
+                  </div>
+                ) : mine.map(b => {
+                  const bt = totals(b.services);
+                  return (
+                    <article key={b.code} className="bg-white border border-line rounded-[22px] overflow-hidden">
+                      <div className="px-4 py-3 bg-lime flex items-center justify-between">
+                        <span className="font-bold text-[14.5px] flex items-center gap-2"><Icon name="CalendarCheck" size={17} />{shortLabel(b.date)} às {b.time}</span>
+                        <span className="text-[11.5px] font-bold bg-forest text-cream rounded-full px-2.5 py-0.5">{b.status}</span>
+                      </div>
+                      <div className="p-4">
+                        <p className="text-[14px] font-semibold leading-snug">{b.services.map(svcName).join(' + ')}</p>
+                        <p className="text-[12.5px] text-soft mt-1">{dur(bt.min)} · {brl(b.total)} · {b.pay}</p>
+                        <p className="text-[12px] text-soft mt-0.5">Código {b.code}</p>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button onClick={() => startResched(b)} className="h-11 rounded-full border-2 border-forest font-bold text-[14px] flex items-center justify-center gap-1.5"><Icon name="CalendarClock" size={17} />Remarcar</button>
+                          <button onClick={() => setSheet({ type: 'cancel', code: b.code })} className="h-11 rounded-full bg-forest/[.07] font-bold text-[14px] flex items-center justify-center gap-1.5"><Icon name="Trash2" size={16} />Cancelar</button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+                <StampCard n={stamps} />
+                {past.length > 0 && (
+                  <section>
+                    <h2 className="font-display text-[19px] font-bold mb-2">Histórico</h2>
+                    <ul className="bg-white border border-line rounded-2xl divide-y divide-line">
+                      {past.map(b => <li key={b.code} className="px-4 py-3 flex items-center justify-between gap-3 text-[13.5px]"><span className="min-w-0"><b>{shortLabel(b.date)}</b><br /><span className="text-soft truncate block">{b.services.map(svcName).join(' + ')}</span></span><span className={`text-[11.5px] font-bold rounded-full px-2.5 py-0.5 shrink-0 ${STATUS_STYLE[b.status] || ''}`}>{b.status}</span></li>)}
+                    </ul>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'painel' && isAdmin && <AdminPanel user={user} onSignOut={signOut} showToast={showToast} />}
+
+{/* ---------- Barra fixa do carrinho + abas ---------- */}
+        {tab === 'agendar' && cart.length > 0 && (
+          <div className="px-3 pt-2 bg-cream fade-in md:pb-3">
+            <div className="bg-white border border-line rounded-[22px] shadow-[0_8px_24px_-12px_rgba(31,46,34,.35)] p-2 pl-4 flex items-center gap-2 md:max-w-[760px] md:mx-auto">
+              <button onClick={() => setSheet({ type: 'cart' })} className="min-w-0 flex-1 text-left" aria-label="Ver serviços escolhidos">
+                <p className="text-[12.5px] text-soft">{cart.length} {cart.length === 1 ? 'serviço' : 'serviços'} · {dur(t.min)}</p>
+                <p className="font-display text-[20px] font-bold leading-tight">{brl(t.total)}</p>
+              </button>
+              <button onClick={startBooking} className="h-12 px-5 rounded-full bg-forest text-cream font-bold text-[14.5px] whitespace-nowrap">Escolher Horário →</button>
+            </div>
+          </div>
+        )}
+        <nav className="bg-cream border-t border-line grid px-2 pt-1.5 md:order-first md:flex md:items-center md:gap-1.5 md:border-t-0 md:border-b md:px-8 md:py-2.5" style={{ gridTemplateColumns: `repeat(${isAdmin ? 4 : 3}, 1fr)`, paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }} aria-label="Navegação principal">
+          <span className="hidden md:block mr-auto font-display text-[22px] font-bold">Rafa Nail</span>
+          {[['agendar', 'CalendarPlus', 'Agendar'], ['portfolio', 'LayoutGrid', 'Portfólio'], ['horarios', 'CalendarClock', 'Meus Horários'], ...(isAdmin ? [['painel', 'LayoutDashboard', 'Painel']] : [])].map(([id, ic, lb]) => (
+            <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 py-1 md:flex-row md:gap-2 md:py-0 md:px-4 md:h-11 md:rounded-full md:transition-colors ${tab === id ? 'md:bg-lime' : 'md:hover:bg-forest/[.06]'}`}>
+              <span className={`h-8 w-14 md:w-auto md:h-auto rounded-full flex items-center justify-center transition-colors ${tab === id ? 'bg-lime md:bg-transparent' : ''}`}><Icon name={ic} size={21} sw={tab === id ? 2.4 : 1.8} /></span>
+              <span className={`text-[11.5px] md:text-[14.5px] ${tab === id ? 'font-bold' : 'text-soft font-medium'}`}>{lb}</span>
+            </button>
+          ))}
+        </nav>
+
+        {/* ---------- Fluxo de agendamento ---------- */}
+        {flow === 'date' && dateScreen}
+        {flow === 'checkout' && checkoutScreen}
+        {flow === 'pix' && <PixScreen t={t} name={name} onBack={() => setFlow('checkout')} onPaid={() => finalize('Sinal via Pix (a conferir)')} />}
+        {flow === 'done' && doneScreen}
+        {flow === 'auth' && <AuthScreen forBooking={authFor === 'book'} onBack={() => setFlow(null)} />}
+
+        {/* ---------- Sheets ---------- */}
+        {sheet && sheet.type === 'promo' && (
+          <Sheet title="Ofertas da Rafa" onClose={() => setSheet(null)}>
+            <section className="bg-butter rounded-[22px] p-4">
+              <h3 className="font-display text-[18px] font-bold">Combo Manutenção + Esmaltação</h3>
+              <p className="text-[13.5px] mt-1">Manutenção de Alongamento e Esmaltação em Gel no mesmo horário.</p>
+              <p className="mt-3 flex items-baseline gap-2"><span className="text-[14px] line-through text-forest/60">{brl(240)}</span><span className="font-display text-[26px] font-bold">{brl(220)}</span><span className="text-[12px] font-bold bg-lime rounded-full px-2 py-0.5">-R$ 20</span></p>
+              <button onClick={() => { setCart(c => Array.from(new Set([...c, 'manut', 'esmgel']))); setSheet(null); setCat('Todos'); showToast('Combo adicionado ao carrinho'); }} className="mt-3 w-full h-12 rounded-full bg-forest text-cream font-bold text-[15px] flex items-center justify-center gap-2"><Icon name="Plus" size={18} />Adicionar combo</button>
+            </section>
+            <div className="mt-4"><StampCard n={stamps} /></div>
+            <button onClick={() => { setSheet(null); setTab('horarios'); }} className="mt-3 w-full h-12 rounded-full border-2 border-forest font-bold text-[14.5px]">Consultar meus selos</button>
+          </Sheet>
+        )}
+
+        {sheet && sheet.type === 'cart' && (
+          <Sheet title="Seus serviços" onClose={() => setSheet(null)}>
+            <ul className="divide-y divide-line bg-white border border-line rounded-2xl px-4">
+              {t.items.map(s => (
+                <li key={s.id} className="py-3 flex items-center gap-3">
+                  <div className="min-w-0 flex-1"><p className="text-[14px] font-semibold leading-snug">{s.name}</p><p className="text-[12.5px] text-soft">{s.min} min · {brl(s.price)}</p></div>
+                  <button onClick={() => { toggle(s.id); if (cart.length === 1) setSheet(null); }} aria-label={`Remover ${s.name}`} className="w-9 h-9 rounded-full bg-forest/[.07] flex items-center justify-center"><Icon name="Trash2" size={16} /></button>
+                </li>
+              ))}
+            </ul>
+            {t.combo > 0 && <p className="mt-3 text-[13.5px] font-semibold bg-lime rounded-xl px-3 py-2 flex items-center gap-2"><Icon name="Gift" size={16} />Desconto de combo aplicado: -{brl(t.combo)}</p>}
+            <div className="flex justify-between items-baseline mt-4"><span className="text-soft text-[14px]">Total · {dur(t.min)}</span><span className="font-display text-[26px] font-bold">{brl(t.total)}</span></div>
+            <button onClick={() => { setSheet(null); startBooking(); }} className={`${BtnMain} mt-4`}>Escolher Horário →</button>
+          </Sheet>
+        )}
+
+        {sheet && sheet.type === 'waitlist' && (
+          <Sheet title="Lista de espera" onClose={() => setSheet(null)}>
+            <p className="text-[14px] text-soft -mt-2 mb-4">{date ? longLabel(date) : ''}. Se abrir uma vaga, a Rafa chama você no WhatsApp.</p>
+            <div className="space-y-4">
+              <Field id="wn" label="Nome completo" placeholder="Maria da Silva" value={wl.name} onChange={e => setWl({ ...wl, name: e.target.value })} />
+              <Field id="wp" label="WhatsApp" placeholder="(11) 99999-0000" inputMode="tel" value={wl.phone} onChange={e => setWl({ ...wl, phone: maskPhone(e.target.value) })} />
+            </div>
+            <button disabled={wl.name.trim().split(/\s+/).length < 2 || wl.phone.replace(/\D/g, '').length < 10} onClick={async () => { try { await api.joinWaitlist({ user, date, name: wl.name.trim(), phone: wl.phone }); setWaitlist(w => [...w, date]); setSheet(null); showToast(`Você entrou na lista de espera de ${shortLabel(date)}`); } catch (e) { showToast('Não foi possível entrar na lista agora.'); } }} className={`${BtnMain} mt-5`}><Icon name="BellRing" size={19} />Avisar quando abrir vaga</button>
+          </Sheet>
+        )}
+
+        {cancelTarget && (
+          <Sheet title="Cancelar este horário?" onClose={() => setSheet(null)}>
+            {(() => {
+              const hrs = (new Date(`${cancelTarget.date}T${cancelTarget.time}:00`) - new Date()) / 36e5;
+              return <p className="text-[14px] leading-snug -mt-1">{shortLabel(cancelTarget.date)} às {cancelTarget.time}. {hrs >= 24 ? 'Faltam mais de 24 horas, então o cancelamento é gratuito.' : 'Faltam menos de 24 horas, então o sinal não é devolvido.'}</p>;
+            })()}
+            <div className="grid grid-cols-2 gap-2.5 mt-5">
+              <button onClick={() => setSheet(null)} className="h-12 rounded-full border-2 border-forest font-bold text-[14.5px]">Manter horário</button>
+              <button onClick={async () => { try { await api.updateBooking(cancelTarget.id, { status: 'Cancelado' }); setSheet(null); showToast('Horário cancelado'); refresh(); } catch (e) { showToast('Não foi possível cancelar. Tente de novo.'); } }} className="h-12 rounded-full bg-forest text-cream font-bold text-[14.5px]">Cancelar horário</button>
+            </div>
+          </Sheet>
+        )}
+
+        {photo && (() => {
+          const s = SERVICES.find(x => x.id === photo.svc); const on = liked.includes(photo.id);
+          return (
+            <Sheet title={photo.t} onClose={() => setSheet(null)}>
+              <div className="rounded-3xl overflow-hidden aspect-square"><NailArt {...photo.a} className="w-full h-full" /></div>
+              <div className="flex items-center justify-between mt-3">
+                <p className="text-[14px] text-soft">{s.name}</p>
+                <button onClick={() => setLiked(l => on ? l.filter(x => x !== photo.id) : [...l, photo.id])} aria-pressed={on} className={`h-9 px-3 rounded-full text-[13px] font-bold flex items-center gap-1.5 ${on ? 'bg-butter' : 'bg-forest/[.07]'}`}><Icon name="Heart" size={15} fill={on ? 'currentColor' : 'none'} />{photo.likes + (on ? 1 : 0)}</button>
+              </div>
+              <p className="text-[13.5px] text-soft mt-1 flex items-center gap-3"><span className="flex items-center gap-1"><Icon name="Clock" size={14} />{dur(s.min)}</span><span>a partir de <b className="text-forest">{brl(s.price)}</b></span></p>
+              <button onClick={() => { setCart(c => c.includes(s.id) ? c : [...c, s.id]); setSheet(null); setTab('agendar'); startBooking(); }} className={`${BtnMain} mt-4`}><Icon name="CalendarPlus" size={19} />Agendar este modelo</button>
+            </Sheet>
+          );
+        })()}
+
+        {toast && <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-24 z-[70] max-w-[88%] bg-forest text-cream text-[13.5px] font-semibold rounded-full px-4 py-2.5 shadow-lg fade-in text-center">{toast}</div>}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
