@@ -96,6 +96,21 @@ Rode no SQL Editor do Supabase, nesta ordem: `migrations/006_portfolio.sql` e `m
 - **Cartão Fidelidade:** 6 selos, 1 por atendimento concluído. No 3º selo, prêmio de R$ 15 de desconto. No 6º, Manutenção de Alongamento grátis (só vale para a manutenção) e o cartão recomeça. Os prêmios aparecem na hora de agendar e o banco confere o desconto.
 - **Indique e ganhe:** em Promoções e em Meus Horários, a cliente vê o link de convite e pode copiar, mandar no WhatsApp ou compartilhar. Quem abre o link vê "Você recebeu um convite!" e o código da amiga fica guardado.
 
+## Confirmação do agendamento e avisos no app (sem custo)
+
+Decidimos **não** usar a API oficial do WhatsApp (a Meta bloqueia números dos EUA para o Brasil e a coexistência com o WhatsApp da Rafa só vem com mensalidade de provedor). Por isso **não rode** a migração `008_whatsapp.sql` nem crie a função `whatsapp`. O que vale:
+
+- **Cliente:** ao confirmar o agendamento aparece um pop-up com **Ok, tudo certo** e **Tirar dúvida no WhatsApp** (abre o WhatsApp da Rafa com a mensagem pronta).
+- **Rafa:** na Agenda, cada horário confirmado tem o botão **Chamar [nome] no WhatsApp**, que abre a conversa com a cliente já com a confirmação escrita (data, hora, serviços, endereço e código). Basta tocar em enviar.
+- **Notificação para a Rafa:** quando alguém agenda, chega um aviso do app no celular dela. Ela ativa em **Painel > Agenda > Avisos de novos agendamentos** (uma vez, no aparelho dela).
+- **Notificação para a cliente:** cerca de 24 horas antes do horário, a cliente recebe o lembrete (se ativou os avisos em Meus Horários). Quem agenda com menos de 24h de antecedência não recebe esse lembrete.
+
+Para ligar os avisos:
+1. No Supabase, abra a função **lembrete** > Code, apague tudo, cole o novo `supabase/functions/lembretes/index.ts` e clique em **Deploy**.
+2. No SQL Editor, rode `migrations/009_avisos_agenda.sql` (pode rodar mais de uma vez).
+3. Suba o novo `index.html` no GitHub.
+4. A Rafa entra com a conta dela, abre Painel > Agenda e toca em **Ativar avisos neste aparelho**.
+
 ## Pix
 Com a `PIX_KEY` preenchida, o app gera o QR Code e o Copia e Cola reais, com o valor do sinal (30%). O dinheiro cai direto na conta da Rafa. Como não há integração com o banco, a cliente toca em "Já paguei" e a Rafa confere e marca **sinal recebido** no painel.
 
