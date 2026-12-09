@@ -482,7 +482,7 @@ function pixPayload(key, name, city, amount) {
 }
 
 /* ---------- Camada de dados: Supabase (real) e demonstração (memória) ---------- */
-const fromRow = r => ({ walkin: !!r.walkin, minutes: r.minutes || null, id: r.id, code: r.code, userId: r.user_id, name: r.client_name, phone: r.client_phone, date: r.date, time: r.time, services: r.services, total: Number(r.total), sinal: Number(r.sinal), pay: r.pay, status: r.status, paid: r.paid, discount: Number(r.discount || 0), rewardId: r.reward_id || null, hidden: !!r.hidden_admin });
+const fromRow = r => ({ walkin: !!r.walkin, minutes: r.minutes || null, id: r.id, code: r.code, userId: r.user_id, name: r.client_name, phone: r.client_phone, date: r.date, time: r.time, services: r.services, total: Number(r.total), sinal: Number(r.sinal), pay: r.pay, status: r.status, paid: r.paid, discount: Number(r.discount || 0), rewardId: r.reward_id || null, hidden: !!r.hidden_admin, cancelledBy: r.cancelled_by || null, cancelSeen: r.cancel_seen !== false });
 const tFrom = r => ({ id: r.id, bookingId: r.booking_id, userId: r.user_id, doneOn: dateOnly(r.done_on), serviceIds: r.service_ids || [], technique: r.technique || '', shape: r.shape || '', length: r.length || '', colorDeco: r.color_deco || '', products: r.products || '', notes: r.notes_client || '', photos: (r.treatment_photos || []).map(p => ({ id: p.id, path: p.path, thumb: p.thumb_path, sha: p.sha256 })) });
 const dFrom = r => ({ id: r.id, bookingId: r.booking_id, userId: r.user_id, answers: r.answers || {}, flags: r.flags || [], needsEval: !!r.needs_eval, photoPath: r.photo_path || null });
 const cFrom = r => ({ id: r.id, bookingId: r.booking_id, userId: r.user_id, doneOn: dateOnly(r.done_on), serviceIds: r.service_ids || [], doText: r.do_text || '', avoidText: r.avoid_text || '', keepText: r.keep_text || '', maintDate: r.maint_date ? dateOnly(r.maint_date) : '', message: r.message || '', sentAt: r.sent_at || null });
@@ -517,7 +517,7 @@ const realApi = {
     const { data, error } = await sb.from('bookings').insert({ code, user_id: null, walkin: true, client_name: name, client_phone: phone, date, time, services, total, sinal: 0, pay: note || 'Agendado pela Rafa' }).select().single();
     if (error) throw error; return fromRow(data);
   },
-  async updateBooking(id, patch) { const p = { ...patch }; if ('hidden' in p) { p.hidden_admin = p.hidden; delete p.hidden; } const { error } = await sb.from('bookings').update(p).eq('id', id); if (error) throw error; },
+  async updateBooking(id, patch) { const p = { ...patch }; if ('hidden' in p) { p.hidden_admin = p.hidden; delete p.hidden; } if ('cancelSeen' in p) { p.cancel_seen = p.cancelSeen; delete p.cancelSeen; } const { error } = await sb.from('bookings').update(p).eq('id', id); if (error) throw error; },
   async updateProfile(u, patch) { await sb.from('profiles').update(patch).eq('id', u.id); },
   async leaveWaitlist({ user, date }) { const { error } = await sb.from('waitlist').delete().eq('user_id', user.id).eq('date', date); if (error) throw error; },
   async joinWaitlist({ user, date, name, phone }) { const { error } = await sb.from('waitlist').insert({ user_id: user.id, date, name, phone: phone.replace(/\D/g, '') }); if (error) throw error; },
@@ -707,6 +707,7 @@ const demoApi = (() => {
     async updateBooking(id, patch) {
       const b = bookings.find(x => x.id === id);
       if (patch.status === 'Cancelado' && b.status !== 'Cancelado' && b.rewardId) { const rw = rewards.find(x => x.id === b.rewardId); if (rw && rw.booking_id === b.id) { rw.status = 'available'; rw.booking_id = null; } }
+      if (patch.status === 'Cancelado' && b.status !== 'Cancelado') { const cu = users.find(u => u.id === sess); const adm = !!(cu && cu.role === 'admin'); b.cancelledBy = adm ? 'admin' : 'client'; b.cancelSeen = adm ? !b.userId : true; }
       Object.assign(b, patch);
     },
     async referralStats(u) {
@@ -1590,7 +1591,10 @@ function AdminPanel({ user, onSignOut, showToast, onPublicChange }) {
           <h1 className="font-display text-[28px] font-bold leading-tight">Painel da Rafa</h1>
           <p className="text-[13.5px] text-soft mt-0.5">Agenda, finanças, bloqueios, clientes e preços.</p>
         </div>
-        <button onClick={() => setAsk({ title: 'Sair da conta?', text: 'Os avisos deste aparelho serão desligados. Para ver a agenda de novo, é só entrar.', yes: 'Sair', no: 'Ficar', icon: 'LogOut', fn: onSignOut })} className="h-10 px-3.5 rounded-full bg-forest/[.07] text-[13px] font-bold flex items-center gap-1.5 shrink-0"><Badge k="logout" size={22} />Sair</button>
+        <div className="flex items-center gap-2 shrink-0">
+          <PushSwitch user={user} showToast={showToast} />
+          <button onClick={() => setAsk({ title: 'Sair da conta?', text: 'Os avisos deste aparelho serão desligados. Para ver a agenda de novo, é só entrar.', yes: 'Sair', no: 'Ficar', icon: 'LogOut', fn: onSignOut })} className="h-10 px-3.5 rounded-full bg-forest/[.07] text-[13px] font-bold flex items-center gap-1.5 shrink-0"><Badge k="logout" size={22} />Sair</button>
+        </div>
       </div>
       <div className="sticky top-0 z-10 bg-cream/75 backdrop-blur py-2">
         <div className="px-5 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5">
@@ -1602,7 +1606,6 @@ function AdminPanel({ user, onSignOut, showToast, onPublicChange }) {
         {loading && <p className="text-[14px] text-soft">Carregando...</p>}
 
         {!loading && sec === 'agenda' && <>
-          {PUSH_ON && <section className="mb-4 rounded-[22px] bg-white border border-line p-4 md:max-w-[640px]"><h3 className="font-bold text-[14.5px] flex items-center gap-2"><Badge k="bell" size={28} />Avisos de novos agendamentos</h3><PushBox user={user} reminders admin showToast={showToast} /></section>}
           <div className="flex flex-wrap gap-2">
             {tiles.map(([lb, n, ic], i) => (
               <div key={lb} className={`inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3.5 rounded-full ${i === 0 ? 'bg-butter' : i === 1 ? 'bg-lime' : 'bg-white border border-line'}`}>
@@ -1611,12 +1614,12 @@ function AdminPanel({ user, onSignOut, showToast, onPublicChange }) {
                 <span className="text-[12px] font-semibold leading-none">{lb}</span>
               </div>
             ))}
+            <button onClick={() => setNewB(true)} className="ml-auto inline-flex items-center gap-1.5 h-9 pl-2 pr-3.5 rounded-full bg-white/70 border border-forest/25 text-[12.5px] font-bold"><Badge k="user" size={22} />Agendar para alguém</button>
           </div>
           <div className="mt-5 flex items-center gap-2 flex-wrap">
             <div className="inline-flex rounded-full bg-forest/[.07] p-1" role="tablist" aria-label="Modo de visualização">
               {[['calendario', 'Calendário', 'CalendarDays'], ['lista', 'Lista', 'List']].map(([id, lb, ic]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`h-10 px-4 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 ${view === id ? 'bg-forest text-cream' : 'text-forest'}`}><Icon name={ic} size={16} />{lb}</button>)}
             </div>
-            <button onClick={() => setNewB(true)} className="ml-auto h-10 px-4 rounded-full bg-lime border border-forest/40 font-bold text-[13.5px] flex items-center gap-1.5"><Badge k="user" size={24} />Agendar para alguém</button>
           </div>
           {view === 'lista' && <div className="flex gap-2 mt-4 overflow-x-auto no-scrollbar snap-x scroll-px-5 -mx-5 px-5">
             {[['hoje', 'Hoje'], ['proximos', 'Próximos'], ['historico', 'Histórico']].map(([id, lb]) => chip(id, lb, flt, setFlt))}
@@ -1959,6 +1962,29 @@ function DiagWizard({ questions, initial, consent, hadPhoto, onSubmit, onClose }
   );
 }
 
+function PushSwitch({ user, showToast }) {
+  const [ask, setAsk] = useState(null);
+  const [on, setOn] = useState(() => pushIsOn(user)); const [busy, setBusy] = useState(false); const sup = pushSupport();
+  if (!PUSH_ON || sup === 'off') return null;
+  const ok = sup === 'ok';
+  const enable = async () => { setBusy(true); try { await push.enable(user); setOn(true); showToast('Avisos ativados neste aparelho'); } catch (e) { const m = String(e && e.message); showToast(m === 'denied' ? 'As notificações foram bloqueadas. Libere nas configurações do navegador.' : m === 'dismissed' ? 'Toque em Permitir para receber os avisos.' : 'Não foi possível ativar agora. Tente de novo.'); } setBusy(false); };
+  const disable = async () => { setBusy(true); await push.disable(); setOn(false); setBusy(false); showToast('Avisos desativados neste aparelho'); };
+  const why = sup === 'ios-home' ? 'No iPhone, abra o app pela tela inicial para ativar os avisos.' : sup === 'unsupported' ? 'Este navegador não recebe notificações.' : sup === 'denied' ? 'Notificações bloqueadas. Libere nas configurações do navegador.' : '';
+  const tip = ok ? (on ? 'Avisos de novos agendamentos: ligados neste aparelho. Toque para desligar.' : 'Avisos de novos agendamentos: desligados. Toque para receber uma notificação toda vez que alguém agendar.') : `Avisos de novos agendamentos. ${why}`;
+  const click = () => { if (busy) return; if (!ok) return showToast(why); if (on) setAsk({ title: 'Desativar os avisos?', text: 'Este aparelho deixa de receber os avisos de novos horários, cancelamentos e lembretes.', yes: 'Desativar', no: 'Manter ligados', icon: 'BellOff', danger: true, fn: disable }); else enable(); };
+  return (
+    <>
+      <ConfirmDialog ask={ask} onClose={() => setAsk(null)} />
+      <div className="group relative shrink-0">
+        <button role="switch" aria-checked={ok && on} aria-label={tip} onClick={click} disabled={busy} className={`h-10 pl-2.5 pr-2 rounded-full flex items-center gap-2 border disabled:opacity-60 ${ok && on ? 'bg-white/75 border-forest/20' : 'bg-forest/[.07] border-transparent'}`}>
+          <Icon name={ok && on ? 'Bell' : 'BellOff'} size={18} />
+          <span className={`relative w-9 h-5 rounded-full transition-colors ${ok && on ? 'bg-forest' : 'bg-forest/25'}`}><span className={`absolute top-0.5 w-4 h-4 rounded-full bg-cream shadow transition-all ${ok && on ? 'left-[18px]' : 'left-0.5'}`} /></span>
+        </button>
+        <span role="tooltip" className="pointer-events-none absolute right-0 top-full mt-2 z-30 w-[230px] rounded-xl bg-forest text-cream text-[12px] leading-snug px-3 py-2 shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">{tip}</span>
+      </div>
+    </>
+  );
+}
 function PushBox({ user, reminders, showToast, admin }) {
   const [ask, setAsk] = useState(null);
   const [on, setOn] = useState(() => pushIsOn(user)); const [busy, setBusy] = useState(false); const sup = pushSupport();
@@ -2959,7 +2985,7 @@ function App() {
   const [flow, setFlow] = useState(null); // null | auth | date | checkout | pix | done
   const [okPop, setOkPop] = useState(false);
   const [diagPop, setDiagPop] = useState(false);
-  const [hiPop, setHiPop] = useState(null);
+  const [hiPop, setHiPop] = useState(null); const [cxPop, setCxPop] = useState(null);
   const [okAfter, setOkAfter] = useState(false);
   const [pushPop, setPushPop] = useState(false); const [pushBusy, setPushBusy] = useState(false); const [pushTick, setPushTick] = useState(0);
   const hiSeen = useRef(false); const flowRef = useRef(null);
@@ -3047,7 +3073,9 @@ function App() {
   const refresh = async (u = user) => {
     try { setBusy(await api.busy()); } catch (e) {}
     if (u) { try { const mine = await api.myBookings(u); setBookings(mine);
-      if (!hiSeen.current && u.role !== 'admin') { hiSeen.current = true; const nowK = keyOf(new Date()); const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+      const cx = u.role !== 'admin' ? mine.filter(b => b.status === 'Cancelado' && b.cancelledBy === 'admin' && b.cancelSeen === false && b.date >= keyOf(new Date())).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] : null;
+      if (cx) setCxPop(p => p || cx);
+      if (!hiSeen.current && u.role !== 'admin' && !cx) { hiSeen.current = true; const nowK = keyOf(new Date()); const nowM = new Date().getHours() * 60 + new Date().getMinutes();
         const nx = mine.filter(b => b.status === 'Confirmado' && (b.date > nowK || (b.date === nowK && hm(b.time) + 30 > nowM))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
         if (nx && !flowRef.current && !OPEN_MAINT) setHiPop(nx); } } catch (e) {} } else setBookings([]);
     if (u) { try { setRefStats(await api.referralStats(u)); } catch (e) { setRefStats(null); } } else setRefStats(null);
@@ -3091,6 +3119,8 @@ function App() {
   const openAuth = (forWhat) => { setAuthFor(forWhat); setFlow('auth'); };
   const signOut = async () => { if (PUSH_ON) await push.disable().catch(() => {}); await api.out(); setUser(null); setBookings([]); setRefStats(null); setRewardId(null); setName(''); setPhone(''); setTab('agendar'); showToast('Você saiu da conta'); };
 
+  const closeCx = () => { const b = cxPop; setCxPop(null); if (b) { setBookings(bs => bs.map(x => x.id === b.id ? { ...x, cancelSeen: true } : x)); api.updateBooking(b.id, { cancelSeen: true }).catch(() => {}); } };
+  const rebookCx = () => { const b = cxPop; if (!b) return; setCart(b.services); if (b.name) setName(b.name); if (b.phone) setPhone(maskPhone(b.phone)); setResched(null); setDate(firstFreeDay()); setTime(null); setSheet(null); setTab('agendar'); setFlow('date'); };
   const startResched = b => {
     setCart(b.services); setName(b.name); setPhone(maskPhone(b.phone)); setResched(b.code);
     setDate(firstFreeDay()); setTime(null); setSheet(null); setTab('agendar'); setFlow('date');
@@ -3105,10 +3135,10 @@ function App() {
   useEffect(() => { if (!user || isAdmin) setPushPop(false); }, [user && user.id, isAdmin]);
   useEffect(() => {
     if (!user || isAdmin || !PUSH_ON || pushAsked.current || pushSupport() !== 'ok' || pushIsOn(user)) return;
-    if (hiPop || okPop || diagPop || pushPop || sheet || flow) return;
+    if (hiPop || cxPop || okPop || diagPop || pushPop || sheet || flow) return;
     const tm = setTimeout(() => { pushAsked.current = true; setPushPop(true); }, 900);
     return () => clearTimeout(tm);
-  }, [user && user.id, hiPop, okPop, diagPop, pushPop, sheet, flow, pushTick]);
+  }, [user && user.id, hiPop, cxPop, okPop, diagPop, pushPop, sheet, flow, pushTick]);
   const closeOk = () => { setOkPop(false); if (needsPush()) setPushPop(true); };
   useEffect(() => { if (okAfter && !sheet) { setOkAfter(false); setOkPop(true); } }, [okAfter, sheet]);
   const finalize = async payLabel => {
@@ -3482,14 +3512,22 @@ function App() {
             <div className="sticky top-0 z-10 bg-cream/75 backdrop-blur py-2">
               <div className="px-5 flex gap-2 overflow-x-auto no-scrollbar snap-x scroll-px-5">{catList().map(c => catChip(c, pCat, setPCat))}</div>
             </div>
-            <div className="grid grid-cols-3 gap-[3px] mt-2 pb-6 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 md:gap-2.5 md:px-5 md:[&>button]:rounded-2xl">
+            <div className="grid grid-cols-2 gap-3 px-4 mt-2 pb-6 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 md:gap-4 md:px-5">
               {pItems.length === 0 && <p className="col-span-full px-5 py-10 text-center text-[13.5px] text-soft">Ainda não há fotos nesta categoria.</p>}
-              {pItems.map(p => (
-                <button key={p.id} onClick={() => setSheet({ type: 'photo', id: p.id })} className="relative aspect-square overflow-hidden bg-butter/40" aria-label={`Abrir ${p.t}`}>
-                  {p.img ? <img src={p.thumb || p.img} alt={p.t} loading="lazy" className="w-full h-full object-cover" /> : <NailArt {...p.a} className="w-full h-full" />}
-                  {LIKES_ON && likesOf(p) > 0 && <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 text-[11px] font-bold bg-cream/85 rounded-full px-1.5 py-0.5"><Icon name="Heart" size={11} fill={likedNow(p) ? 'currentColor' : 'none'} />{likesOf(p)}</span>}
-                </button>
-              ))}
+              {pItems.map(p => { const sv = SERVICES.find(x => x.id === p.svc && x.active !== false); const lk = likedNow(p); return (
+                <div key={p.id} className="bg-white/85 border border-white/80 rounded-[22px] overflow-hidden shadow-[0_14px_26px_-20px_rgba(95,48,36,.5)] flex flex-col">
+                  <button onClick={() => setSheet({ type: 'photo', id: p.id })} className="relative aspect-square overflow-hidden bg-butter/40" aria-label={`Abrir ${p.t}`}>
+                    {p.img ? <img src={p.thumb || p.img} alt={p.t} loading="lazy" className="w-full h-full object-cover" /> : <NailArt {...p.a} className="w-full h-full" />}
+                  </button>
+                  <div className="p-2.5 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[12.5px] text-soft truncate min-w-0">{sv ? sv.name : p.t}</p>
+                      {LIKES_ON && <button onClick={() => toggleLike(p)} aria-pressed={lk} aria-label={lk ? 'Descurtir' : 'Curtir'} className={`shrink-0 h-8 px-2.5 rounded-full text-[12.5px] font-bold flex items-center gap-1 ${lk ? 'bg-butter' : 'bg-forest/[.07]'}`}><Icon name="Heart" size={14} fill={lk ? 'currentColor' : 'none'} />{likesOf(p)}</button>}
+                    </div>
+                    <button onClick={() => { if (sv) setCart(c => c.includes(sv.id) ? c : [...c, sv.id]); setTab('agendar'); if (sv) startBooking(); }} className="h-9 w-full rounded-full bg-forest text-cream text-[12.5px] font-bold flex items-center justify-center gap-1.5"><Icon name="CalendarPlus" size={15} />Escolher e agendar</button>
+                  </div>
+                </div>
+              ); })}
             </div>
           </div>
         )}
@@ -3736,6 +3774,7 @@ function App() {
           </Sheet>
         )}
         <ConfirmDialog ask={ask} onClose={() => setAsk(null)} />
+        <ConfirmDialog ask={cxPop ? { title: 'Seu horário foi cancelado', text: `A Rafa cancelou ${(cxPop.services || []).map(svcName).join(' + ')} de ${longLabel(cxPop.date)} às ${cxPop.time}. Quer escolher outro dia e horário?`, yes: 'Remarcar', no: 'Agora não', icon: 'CalendarX2', fn: rebookCx } : null} onClose={closeCx} />
         {sheet && sheet.type === 'editme' && user && (
           <Sheet title="Editar dados" onClose={() => setSheet(null)}>
             <p className="text-[14px] text-soft -mt-2 mb-4">Esses dados aparecem para a Rafa nos seus agendamentos.</p>
