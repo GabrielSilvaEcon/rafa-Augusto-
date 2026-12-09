@@ -1,6 +1,25 @@
 // Rafa Nail · recebe as notificações do Firebase com o app fechado.
 // Deixe este arquivo na mesma pasta do index.html. Não precisa editar: ele lê o config.js.
 self.window = self;
+
+// Toque na notificação: abre o app direto na tela do assunto (ex.: o card da cliente).
+// Este trecho vem ANTES do Firebase para tratar o toque primeiro (e evitar abrir duas vezes).
+const goOf = link => { try { const u = new URL(link, self.location.href); return u.searchParams.get('go') || (u.searchParams.has('manut') ? 'manut' : null); } catch (e) { return null; } };
+self.addEventListener('notificationclick', e => {
+  const d = (e.notification && e.notification.data) || {};
+  const f = d.FCM_MSG || d;
+  const link = (f.fcmOptions && f.fcmOptions.link) || (f.notification && f.notification.click_action) || d.link || (f.data && f.data.link) || '';
+  const go = (f.data && f.data.go) || d.go || goOf(link);
+  if (!go && !link) return; // sem destino: deixa o Firebase tratar
+  e.stopImmediatePropagation();
+  e.notification.close();
+  const target = /^https?:/.test(link) ? link : self.registration.scope + (go ? '?go=' + encodeURIComponent(go) : '');
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    for (const w of ws) { if ('focus' in w) { if (go) w.postMessage({ type: 'rafa-go', go }); return w.focus(); } }
+    return clients.openWindow(target);
+  }));
+});
+
 importScripts('config.js');
 importScripts(
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
@@ -11,15 +30,3 @@ if (C.FIREBASE && C.FIREBASE.apiKey) {
   firebase.initializeApp(C.FIREBASE);
   firebase.messaging(); // o Firebase mostra a notificação e abre o app ao tocar
 }
-
-// Ao tocar numa notificação mostrada com o app aberto, volta para o app e abre a tela certa
-const goOf = link => { try { const u = new URL(link, self.location.href); return u.searchParams.get('go') || (u.searchParams.has('manut') ? 'manut' : null); } catch (e) { return null; } };
-self.addEventListener('notificationclick', e => {
-  const link = e.notification && e.notification.data && e.notification.data.link;
-  if (!link || (e.notification.data && e.notification.data.FCM_MSG)) return; // as do Firebase ele mesmo abre
-  e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
-    for (const w of ws) { if ('focus' in w) { w.postMessage({ type: 'rafa-go', go: goOf(link) }); return w.focus(); } }
-    return clients.openWindow(link);
-  }));
-});
