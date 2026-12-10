@@ -3196,7 +3196,7 @@ function App() {
   const [refStats, setRefStats] = useState(null);
   const [refInput, setRefInput] = useState(REF_FROM_LINK);
   const [refErr, setRefErr] = useState('');
-  const [rewardId, setRewardId] = useState(null);
+  const [rewardId, setRewardId] = useState(null); const [rewardAdded, setRewardAdded] = useState(null);
   const [settings, setSettings] = useState(null);
   const [treats, setTreats] = useState([]);
   const [cardsC, setCardsC] = useState([]);
@@ -3217,6 +3217,17 @@ function App() {
   const freeToday = DAYS.some(d => d.key === todayKey) && dayFree(todayKey, busy, needMin).length > 0;
   const isAdmin = !!user && user.role === 'admin';
   const showToast = m => { setToast(m); clearTimeout(window.__toastT); window.__toastT = setTimeout(() => setToast(null), 2800); };
+  const couponDesc = k => k === 'manut' ? 'Adiciona a Manutenção de Alongamento ao carrinho, sem custo.' : k === 'free' ? 'Um atendimento grátis: o total do agendamento fica R$ 0,00.' : k === 'half' ? '50% de desconto no total do agendamento.' : 'R$ 15 de desconto no total do agendamento.';
+  const pickReward = r => {
+    const info = REWARD_INFO[r.kind];
+    if (rewardAdded && info.svc !== rewardAdded) setCart(c => c.filter(x => x !== rewardAdded));
+    if (info.svc && !cart.includes(info.svc)) {
+      if (flow === 'checkout' && date && time) { const need = totals([...cart, info.svc]).min; if (!dayFree(date, busy, need).includes(time)) { showToast('Esse horário não comporta a Manutenção. Volte e escolha outro horário.'); return; } }
+      setCart(c => c.includes(info.svc) ? c : [...c, info.svc]); setRewardAdded(info.svc); showToast(`${svcName(info.svc)} adicionada ao carrinho, sem custo`);
+    } else if (!info.svc) setRewardAdded(null);
+    setRewardId(r.id);
+  };
+  const dropReward = () => { if (rewardAdded) setCart(c => c.filter(x => x !== rewardAdded)); setRewardAdded(null); setRewardId(null); };
   const atend = !!settings;
   const maint = atend && user && !isAdmin ? maintInfo(bookings, SERVICES, settings) : null;
   const remOn = !!user && user.reminders_on !== false;
@@ -3291,9 +3302,9 @@ function App() {
   const begin = () => { setDate(firstFreeDay()); setTime(null); setFlow('date'); };
   const startBooking = () => { if (!user) { setAuthFor('book'); setFlow('auth'); return; } begin(); };
   const exitFlow = () => { setFlow(null); if (resched) { setResched(null); setCart([]); } };
-  const resetAll = () => { setDiagPop(false); setRewardId(null); setFlow(null); setCart([]); setDate(null); setTime(null); setResched(null); setTried(false); setCard({ num: '', exp: '', cvv: '', holder: '' }); };
+  const resetAll = () => { setDiagPop(false); setRewardId(null); setRewardAdded(null); setFlow(null); setCart([]); setDate(null); setTime(null); setResched(null); setTried(false); setCard({ num: '', exp: '', cvv: '', holder: '' }); };
   const openAuth = (forWhat) => { setAuthFor(forWhat); setFlow('auth'); };
-  const signOut = async () => { if (PUSH_ON) await push.disable('logout').catch(() => {}); await api.out(); setUser(null); setBookings([]); setRefStats(null); setRewardId(null); setName(''); setPhone(''); setTab('agendar'); showToast('Você saiu da conta'); };
+  const signOut = async () => { if (PUSH_ON) await push.disable('logout').catch(() => {}); await api.out(); setUser(null); setBookings([]); setRefStats(null); setRewardId(null); setRewardAdded(null); setName(''); setPhone(''); setTab('agendar'); showToast('Você saiu da conta'); };
 
   const closeCx = () => { const b = cxPop; setCxPop(null); if (b) { setBookings(bs => bs.map(x => x.id === b.id ? { ...x, cancelSeen: true } : x)); api.updateBooking(b.id, { cancelSeen: true }).catch(() => {}); } };
   const rebookCx = () => { const b = cxPop; if (!b) return; setCart(b.services); if (b.name) setName(b.name); if (b.phone) setPhone(maskPhone(b.phone)); setResched(null); setDate(firstFreeDay()); setTime(null); setSheet(null); setTab('agendar'); setFlow('date'); };
@@ -3324,7 +3335,7 @@ function App() {
       if (user.phone !== b.phone || user.name !== b.name) api.updateProfile(user, { name: b.name, phone: b.phone }).catch(() => {});
       setLast(b); openPops(b); setFlow('done'); refresh();
     } catch (e) {
-      if (/premio|desconto/i.test(String((e && e.message) || ''))) { showToast('Esse prêmio não está mais disponível.'); setRewardId(null); setFlow('checkout'); }
+      if (/premio|desconto/i.test(String((e && e.message) || ''))) { showToast('Esse prêmio não está mais disponível.'); setRewardId(null); setRewardAdded(null); setFlow('checkout'); }
       else { showToast('Esse horário acabou de ser reservado. Escolha outro.'); setTime(null); setFlow('date'); }
       refresh();
     } finally { setSaving(false); }
@@ -3445,14 +3456,14 @@ function App() {
 
       {availRewards.length > 0 && !resched && (
         <section className="mt-4 rounded-[22px] bg-butter/55 border border-butter p-4">
-          <h3 className="font-bold text-[14.5px] flex items-center gap-2"><Icon name="Gift" size={18} />{availRewards.length === 1 ? 'Você tem um prêmio' : 'Você tem prêmios'}</h3>
-          <p className="text-[12.5px] mt-1 leading-snug">Use neste agendamento. Cada prêmio vale para 1 atendimento.</p>
+          <h3 className="font-bold text-[14.5px] flex items-center gap-2"><Icon name="Gift" size={18} />{availRewards.length === 1 ? 'Você tem um cupom' : 'Você tem cupons'}</h3>
+          <p className="text-[12.5px] mt-1 leading-snug">Use neste agendamento. Cada cupom vale para 1 atendimento.</p>
           <div className="mt-3 space-y-2" role="radiogroup" aria-label="Prêmios">
             {[null, ...availRewards].map(r => { const fits = !r || rewardFits(t, r); const sel = (r ? r.id : null) === (rw ? rw.id : null); return (
-              <button key={r ? r.id : 'none'} role="radio" aria-checked={sel} disabled={!fits} onClick={() => setRewardId(r ? r.id : null)}
-                className={`w-full text-left rounded-2xl border px-3.5 py-3 flex items-center justify-between gap-3 transition-colors disabled:opacity-55 ${sel ? 'border-forest bg-lime/60' : 'border-forest/15 bg-white'}`}>
+              <button key={r ? r.id : 'none'} role="radio" aria-checked={sel} onClick={() => r ? pickReward(r) : dropReward()}
+                className={`w-full text-left rounded-2xl border px-3.5 py-3 flex items-center justify-between gap-3 transition-colors ${sel ? 'border-forest bg-lime/60' : 'border-forest/15 bg-white'}`}>
                 <span className="min-w-0"><span className="font-bold text-[14px] block">{r ? REWARD_INFO[r.kind].label : 'Não usar agora'}</span>
-                  {r && <span className="text-[12px] text-soft">{LOYAL_KINDS.includes(r.kind) ? 'Cartão Fidelidade' : 'Indique e ganhe'}{!fits ? ' · vale só para a Manutenção de Alongamento' : ''}</span>}</span>
+                  {r && <span className="text-[12px] text-soft">{LOYAL_KINDS.includes(r.kind) ? 'Cartão Fidelidade' : 'Indique e ganhe'}{!fits ? ' · adiciona a Manutenção de Alongamento sem custo' : ''}</span>}</span>
                 {r && fits && <span className="text-[13px] font-semibold shrink-0">{applyReward(t, r).total === 0 ? 'Total R$ 0,00' : `-${brl(applyReward(t, r).discount)}`}</span>}
               </button>); })}
           </div>
@@ -3612,6 +3623,18 @@ function App() {
                 <a href={`https://wa.me/${STUDIO.whatsapp}?text=${encodeURIComponent('Oi, Rafa! Tenho uma dúvida sobre ')}`} target="_blank" rel="noopener noreferrer" className="wa-btn min-h-12 py-1 rounded-full font-bold text-[13.5px] leading-tight flex items-center justify-center gap-1.5 px-2"><WaIcon size={18} />Tirar dúvidas no WhatsApp</a>
               </div>
             </header>
+
+            {user && !isAdmin && availRewards.length > 0 && !resched && (
+              <section className="mx-5 mt-4 rounded-[22px] bg-butter/70 border border-butter p-3.5 flex items-center gap-3 fade-in" aria-label="Cupons">
+                <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-cream" style={brownBtn}><Icon name="Gift" size={20} /></span>
+                <div className="min-w-0 flex-1">
+                  {rw0 ? <><p className="font-bold text-[14.5px] leading-snug">Cupom aplicado</p><p className="text-[12.5px] text-forest/80">{REWARD_INFO[rw0.kind].label}</p></>
+                    : <><p className="font-bold text-[14.5px] leading-snug">{availRewards.length === 1 ? 'Você tem um cupom' : `Você tem ${availRewards.length} cupons`}</p><p className="text-[12.5px] text-forest/80">Use como desconto no seu agendamento.</p></>}
+                </div>
+                {rw0 ? <button onClick={dropReward} className="h-10 px-4 rounded-full bg-white/80 border border-forest/20 font-bold text-[13px] shrink-0">Remover</button>
+                  : <button onClick={() => setSheet({ type: 'coupons' })} className="h-10 px-4 rounded-full text-cream font-bold text-[13px] shrink-0" style={brownBtn}>Usar</button>}
+              </section>
+            )}
 
             {showRem && (
               <section className="mx-5 mt-4 rounded-[24px] bg-lime border border-forest/15 p-4 fade-in" aria-label="Lembrete de manutenção">
@@ -3816,7 +3839,8 @@ function App() {
             <div className="bg-white border border-line rounded-[22px] shadow-[0_8px_24px_-12px_rgba(95,48,36,.35)] p-2 pl-4 flex items-center gap-2 md:max-w-[760px] md:mx-auto">
               <button onClick={() => setSheet({ type: 'cart' })} className="min-w-0 flex-1 text-left" aria-label="Ver serviços escolhidos">
                 <p className="text-[12.5px] text-soft">{cart.length} {cart.length === 1 ? 'serviço' : 'serviços'} · {dur(t.min)}</p>
-                <p className="font-display text-[20px] font-bold leading-tight">{brl(t.total)}</p>
+                <p className="font-display text-[20px] font-bold leading-tight">{brl(pt.total)}{rw && pt.discount > 0 && <span className="ml-2 text-[12.5px] font-semibold text-forest/70 line-through">{brl(t.total)}</span>}</p>
+                {rw && <p className="text-[12px] font-semibold text-forest flex items-center gap-1"><Icon name="Gift" size={12} />Cupom: {REWARD_INFO[rw.kind].label}</p>}
               </button>
               <button onClick={startBooking} className="h-12 px-5 rounded-full bg-forest text-cream font-bold text-[14.5px] whitespace-nowrap">Escolher Horário →</button>
             </div>
@@ -3920,6 +3944,21 @@ function App() {
             <button onClick={() => { setSheet(null); setPushTick(t => t + 1); }} className={`${BtnMain} mt-4`}>Entendi</button>
           </Sheet>
         )}
+        {sheet && sheet.type === 'coupons' && (
+          <Sheet title="Seus cupons" onClose={() => setSheet(null)}>
+            <p className="text-[13.5px] text-soft -mt-2 mb-3">Escolha um cupom para usar neste agendamento. Cada cupom vale para 1 atendimento.</p>
+            <div className="space-y-2.5">
+              {availRewards.map(r => { const on = rw0 && rw0.id === r.id; return (
+                <div key={r.id} className={`rounded-2xl border p-3.5 ${on ? 'border-forest bg-lime/60' : 'border-butter bg-butter/55'}`}>
+                  <p className="font-bold text-[15px] flex items-center gap-2"><Icon name="Gift" size={17} />{REWARD_INFO[r.kind].label}</p>
+                  <p className="text-[12px] text-soft mt-0.5">{LOYAL_KINDS.includes(r.kind) ? 'Cartão Fidelidade' : 'Indique e ganhe'}</p>
+                  <p className="text-[13.5px] mt-1.5 leading-snug">{couponDesc(r.kind)}</p>
+                  {on ? <button onClick={() => { dropReward(); setSheet(null); }} className="mt-3 h-11 w-full rounded-full border border-forest/25 bg-white font-bold text-[14px]">Remover cupom</button>
+                    : <button onClick={() => { pickReward(r); setSheet(null); }} className="mt-3 h-11 w-full rounded-full text-cream font-bold text-[14px]" style={brownBtn}>Usar cupom</button>}
+                </div>); })}
+            </div>
+          </Sheet>
+        )}
         {sheet && sheet.type === 'cart' && (
           <Sheet title="Seus serviços" onClose={() => setSheet(null)}>
             <ul className="divide-y divide-line bg-white border border-line rounded-2xl px-4">
@@ -3931,7 +3970,9 @@ function App() {
               ))}
             </ul>
             {t.combo > 0 && <p className="mt-3 text-[13.5px] font-semibold bg-lime rounded-xl px-3 py-2 flex items-center gap-2"><Icon name="Gift" size={16} />Promoção aplicada: -{brl(t.combo)}</p>}
-            <div className="flex justify-between items-baseline mt-4"><span className="text-soft text-[14px]">Total · {dur(t.min)}</span><span className="font-display text-[26px] font-bold">{brl(t.total)}</span></div>
+            {rw && pt.discount > 0 && <p className="mt-3 text-[13.5px] font-semibold bg-butter rounded-xl px-3 py-2 flex items-center justify-between gap-2"><span className="flex items-center gap-2"><Icon name="Gift" size={16} />Cupom: {REWARD_INFO[rw.kind].label}</span><span>-{brl(pt.discount)}</span></p>}
+            {availRewards.length > 0 && !resched && <button onClick={() => setSheet({ type: 'coupons' })} className="mt-3 w-full h-11 rounded-full border border-forest/25 bg-white font-bold text-[14px] flex items-center justify-center gap-2"><Icon name="Gift" size={16} />{rw ? 'Trocar cupom' : 'Usar um cupom'}</button>}
+            <div className="flex justify-between items-baseline mt-4"><span className="text-soft text-[14px]">Total · {dur(t.min)}</span><span className="font-display text-[26px] font-bold">{brl(pt.total)}</span></div>
             <button onClick={() => { setSheet(null); startBooking(); }} className={`${BtnMain} mt-4`}>Escolher Horário →</button>
           </Sheet>
         )}
