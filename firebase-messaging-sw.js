@@ -2,6 +2,9 @@
 // Deixe este arquivo na mesma pasta do index.html. Não precisa editar: ele lê o config.js.
 self.window = self;
 
+// Necessário para o navegador oferecer "Instalar app". Não guarda nada: as páginas continuam vindo da internet.
+self.addEventListener('fetch', () => {});
+
 // Toque na notificação: abre o app direto na tela do assunto (ex.: o card da cliente).
 // Este trecho vem ANTES do Firebase para tratar o toque primeiro (e evitar abrir duas vezes).
 const goOf = link => { try { const u = new URL(link, self.location.href); return u.searchParams.get('go') || (u.searchParams.has('manut') ? 'manut' : null); } catch (e) { return null; } };
