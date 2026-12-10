@@ -201,3 +201,12 @@ Os modelos do WhatsApp precisam ser aprovados pela Meta antes de usar; os atuais
 - Remarcação: "Oi, {{1}}! Seu horário foi remarcado para {{2}} às {{3}}. Se esse horário não servir, é só escolher outro pelo app."
 - Falha na confirmação (a Rafa envia manualmente pelo WhatsApp): "Oi, {{1}}! Seu horário está confirmado no app, mas não conseguimos enviar a mensagem automática. Ele é {{2}} às {{3}}. Qualquer dúvida, é só chamar."
 - Orientações antes do atendimento: já saem no lembrete de 2 horas ("Se tiver algum imprevisto, avise a Rafa pelo WhatsApp"). Orientações específicas de preparo (por exemplo, sobre esmalte antigo) dependem da Rafa definir; não foram inventadas.
+
+
+## Migração 037 · Regras de serviços e preços
+
+- O preço de 1º atendimento vale **uma vez só** por cliente (some depois do primeiro horário confirmado/concluído/com falta; cancelado não conta).
+- Cada agendamento novo guarda um "retrato" do que foi contratado (nome, minutos e preço de cada item). Mudar ou excluir o serviço depois não altera o histórico.
+- Limites: duração de 5 a 480 minutos e preço até R$ 10.000.
+- Rode DEPOIS da 036. Pode rodar de novo. Depois rode a 029c (esperado: "Passaram: 64 | Falharam: 0").
+- Decisões da Rafa: sem intervalo entre atendimentos; o atendimento pode passar do horário de fechamento.
