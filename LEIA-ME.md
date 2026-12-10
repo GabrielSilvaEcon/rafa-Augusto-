@@ -210,3 +210,11 @@ Os modelos do WhatsApp precisam ser aprovados pela Meta antes de usar; os atuais
 - Limites: duração de 5 a 480 minutos e preço até R$ 10.000.
 - Rode DEPOIS da 036. Pode rodar de novo. Depois rode a 029c (esperado: "Passaram: 64 | Falharam: 0").
 - Decisões da Rafa: sem intervalo entre atendimentos; o atendimento pode passar do horário de fechamento.
+
+## Compartilhamento, velocidade e acessibilidade
+
+- O `index.html` agora tem título, descrição, prévia de link (Open Graph e Twitter Card), ícone da aba e endereço canônico. A imagem da prévia é o `og-image.jpg` (1200x630, com a logo real em bege e dourado).
+- **Quando o domínio próprio estiver pronto**, troque `https://rafa-augusto.econo-gsilva.workers.dev/` pelo endereço novo nas linhas `canonical`, `og:url`, `og:image` e `twitter:image` do `index.html` (e rode o app de novo para gerar o arquivo final).
+- Depois de publicar, o WhatsApp guarda a prévia antiga por um tempo. Para testar, envie o link para uma conversa sua ou use outro link com `?v=2` no final.
+- `robots.txt` libera a página para o Google. O `_headers` ganhou cache para as imagens.
+- Enquanto o app carrega, aparece o nome da Rafa (tela de carregamento), e as fontes não travam mais a abertura.
